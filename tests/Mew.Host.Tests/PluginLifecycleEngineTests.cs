@@ -135,6 +135,36 @@ public class PluginLifecycleEngineTests
         Assert.False(st.Crashed);
     }
 
+    [Fact]
+    public void StopAll_宿主退出_全部杀进程_不标崩溃()
+    {
+        var h = new Harness();
+        var engine = h.Engine();
+        engine.Register(Exe("alpha"));
+        engine.Register(Exe("beta"));
+        engine.ReconcileStartup([Exe("alpha"), Exe("beta")]);
+
+        engine.StopAll();
+
+        Assert.All(h.Launched, l => Assert.True(l.Handle.Killed));
+        Assert.All(h.Launched, l => Assert.False(engine.GetState(l.Id, Enabled)!.Crashed));
+        Assert.All(h.Launched, l => Assert.False(engine.GetState(l.Id, Enabled)!.Running));
+    }
+
+    [Fact]
+    public void StopAll_幂等_二次调用无异常()
+    {
+        var h = new Harness();
+        var engine = h.Engine();
+        engine.Register(Exe("alpha"));
+        engine.Start("alpha", out _);
+
+        engine.StopAll();
+        engine.StopAll();
+
+        Assert.Single(h.Launched);
+    }
+
     // ---- 崩溃归因 ----
 
     [Fact]

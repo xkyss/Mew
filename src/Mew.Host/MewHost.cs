@@ -108,12 +108,14 @@ internal sealed class MewHost
         {
             if (Application.Current is { } app) app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         });
-        // 独立生死：宿主退出不再终止扩展主机进程
 
         void Quit()
         {
             _tray?.Dispose();
             _msgWindow?.Dispose();
+            // 托盘退出 = 整个程序退出（直观口径）：扩展主机与 T3 插件一并回收，不留无 UI 可管理的孤儿进程
+            StopPluginHost();
+            _lifecycleEngine.StopAll();
             Application.Shutdown();
         }
     }
@@ -220,11 +222,17 @@ internal sealed class MewHost
 
     internal void RestartPluginHost()
     {
-        // 重启=杀干净再起：跟踪中的先杀；宿主重启后遗留的前朝进程同样杀掉，保证起来的是新的
+        // 重启=杀干净再起，保证起来的是新的
+        StopPluginHost();
+        StartPluginHostProcess();
+    }
+
+    /// <summary>回收扩展主机进程：跟踪中的先杀；宿主重启后遗留的前朝进程同样按名杀掉。不抛。</summary>
+    private void StopPluginHost()
+    {
         var victim = _pluginHostProcess is { HasExited: false } proc ? proc : Process.GetProcessesByName("Mew.PluginHost").FirstOrDefault();
         try { victim?.Kill(); } catch { }
         _pluginHostProcess = null;
-        StartPluginHostProcess();
     }
 
     /// <summary>告警：宿主无可见窗口，提示走托盘气球（托盘未建好时仅日志）。调用线程不限，异常吞掉。</summary>

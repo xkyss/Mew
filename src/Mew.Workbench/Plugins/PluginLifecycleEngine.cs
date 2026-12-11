@@ -132,6 +132,28 @@ public sealed class PluginLifecycleEngine
     }
 
     /// <summary>
+    /// 宿主退出前回收全部托管进程（托盘退出 = 整个程序退出，不留 T3 孤儿）：杀进程、不标崩溃。幂等。
+    /// </summary>
+    public void StopAll()
+    {
+        List<(string Id, IPluginProcessHandle Handle)> victims = [];
+        lock (_lock)
+        {
+            foreach (var (id, st) in _states)
+            {
+                st.Crashed = false;
+                if (st.Handle is { } handle) victims.Add((id, handle));
+                st.Handle = null;
+            }
+        }
+        foreach (var (_, handle) in victims)
+        {
+            try { handle.Stop(); } catch { }
+        }
+        foreach (var (id, _) in victims) PluginStateChanged?.Invoke(id);
+    }
+
+    /// <summary>
     /// 标记插件进程意外退出（宿主在 Process.Exited / IPC 断连时调用）：主动停不在此路径，
     /// 意外退出才标已崩溃并累计防循环计数。仅当该插件确在托管启动态时才标记。
     /// </summary>
