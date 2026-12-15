@@ -15,11 +15,21 @@ public sealed class MewDockShell
     private readonly DockingManager _docking;
     // 已接线「悬浮显示关闭按钮」的 tab 实例:布局变更重扫时去重,避免重复订阅鼠标事件。
     private readonly HashSet<object> _configuredTabClose = [];
+    // 已隐藏自动隐藏按钮的实例(测试缝：断言 Tune 幂等、不重复计入)。
+    private readonly HashSet<object> _hiddenAutoHideButtons = [];
+    // 已包装 Options 菜单构建委托的 DockCaption 实例:布局变更重扫时去重,避免重复包装。
+    private readonly HashSet<object> _configuredCaptionMenus = [];
     // 停靠区边框覆盖样式按 StyleSheet.Define 追加注册(GetByType 从后往前匹配),只允许注册一次。
     private bool _zoneStylesApplied;
 
     /// <summary>已接线关闭悬浮的 tab 数（测试缝：断言 Tune 幂等不重复接线）。</summary>
     internal int ConfiguredTabCloseCount => _configuredTabClose.Count;
+
+    /// <summary>已隐藏自动隐藏按钮数（测试缝：断言 Tune 幂等、扩大范围不重复计入）。</summary>
+    internal int HiddenAutoHideButtonCount => _hiddenAutoHideButtons.Count;
+
+    /// <summary>已接线标题栏 Options 菜单剪枝的 DockCaption 数（测试缝：断言 Tune 幂等不重复包装）。</summary>
+    internal int ConfiguredCaptionMenuCount => _configuredCaptionMenus.Count;
 
     /// <summary>边框覆盖样式是否已成功注册（测试缝：子树未就绪时应为 false 并在后续 Tune 重试）。</summary>
     internal bool ZoneStylesApplied => _zoneStylesApplied;
@@ -29,7 +39,8 @@ public sealed class MewDockShell
     /// <summary>
     /// 重申 MewDock 行为调参。幂等契约（ADR-000205）：可安全反复调用——每次 docking.Changed
     /// 或构建完成后调用,重复调用不重复接线、不重复注册样式。覆盖：停靠区边框覆盖样式（仅首次）、
-    /// TabSet 最大化禁用、细分隔条尺寸、最大化按钮视图层隐藏、tab 关闭按钮悬浮接线、分隔条光标。
+    /// TabSet 最大化禁用、细分隔条尺寸、最大化按钮视图层隐藏、工具标题栏自动隐藏按钮隐藏、工具标题栏 Options 菜单剪枝、
+    /// tab 关闭按钮悬浮接线、分隔条光标。
     /// </summary>
     public void Tune()
     {
@@ -41,6 +52,8 @@ public sealed class MewDockShell
         DisableTabSetMaximize();
         ThinDockSplitters();
         HideMaximizeButtons();
+        HideAutoHideButtons();
+        PruneToolCaptionMenus();
         ConfigureTabCloseHover();
         WireSplitterCursors();
     }
@@ -69,30 +82,53 @@ public sealed class MewDockShell
         MewUIDockString.ToolTipHiddenTabs.Value = "隐藏的选项卡";
     }
 
-    /// <summary>去掉分组菜单里与标题栏独立按钮同义的项（自动隐藏/关闭），保留浮动等无独立按钮的入口。</summary>
-    public static void PruneGroupMenu(ContextMenu menu)
+    /// <summary>去掉底边组头菜单里与标题栏独立按钮同义的项（自动隐藏/关闭），保留浮动/关闭全部等入口。</summary>
+    public static void PruneGroupMenu(ContextMenu menu) => PruneMenu(menu, RedundantGroupMenuTexts());
+
+    /// <summary>工具标题栏 Options 菜单剪枝入口：去掉「自动隐藏」，保留浮动/关闭。</summary>
+    public static void PruneToolOptionsMenu(ContextMenu menu) => PruneMenu(menu, RedundantToolOptionsMenuTexts());
+
+    /// <summary>分组菜单冗余文案的当前集合：取字符串表现值而非硬编码（单一事实来源，本地化改动不再两处同步）。</summary>
+    public static IReadOnlySet<string> RedundantGroupMenuTexts() => TextSet(
+        MewUIDockString.MenuAutoHide.Value,
+        MewUIDockString.MenuClose.Value);
+
+    /// <summary>工具标题栏 Options 菜单冗余文案的当前集合：仅「自动隐藏」（保留浮动/关闭）。</summary>
+    public static IReadOnlySet<string> RedundantToolOptionsMenuTexts() => TextSet(
+        MewUIDockString.MenuAutoHide.Value);
+
+    /// <summary>
+    /// 剪掉菜单中文本命中冗余集合的 MenuItem（保留分隔线与其它项）；唯一菜单应用实现。
+    /// 0.20+ 命令菜单项（MenuItem(Command)）的 Text 属性为空，实际显示文案在 Command 展示文本里；
+    /// MenuItem.ToString() 走 GetParsedText()，兼容显式文本与命令默认展示文本，两处剪枝都靠它命中。
+    /// </summary>
+    public static void PruneMenu(ContextMenu menu, IReadOnlySet<string> redundant)
     {
-        var redundant = RedundantGroupMenuTexts();
-        var kept = PruneGroupMenuTexts(menu.Items.OfType<MenuItem>().Select(item => item.Text).ToList(), redundant);
+        var kept = PruneMenuTexts(
+            menu.Items.OfType<MenuItem>().Select(item => item.ToString()).ToList(),
+            redundant);
         foreach (var entry in menu.Items.ToList())
         {
-            if (entry is MenuItem item && !kept.Contains(item.Text))
+            if (entry is MenuItem item && !kept.Contains(item.ToString()))
             {
                 menu.Items.Remove(entry);
             }
         }
     }
 
-    /// <summary>分组菜单冗余文案的当前集合：取字符串表现值而非硬编码（单一事实来源，本地化改动不再两处同步）。</summary>
-    public static IReadOnlySet<string> RedundantGroupMenuTexts() => new HashSet<string>(StringComparer.Ordinal)
-    {
-        MewUIDockString.MenuAutoHide.Value,
-        MewUIDockString.MenuClose.Value,
-    };
-
-    /// <summary>修剪纯函数：给定菜单项文本与冗余集合，返回应保留的文本（测试缝）。</summary>
-    public static IReadOnlyList<string> PruneGroupMenuTexts(IReadOnlyList<string> texts, IReadOnlySet<string> redundant)
+    /// <summary>修剪纯函数：给定菜单项文本与冗余集合，返回应保留的文本（唯一修剪实现/测试缝）。</summary>
+    public static IReadOnlyList<string> PruneMenuTexts(IReadOnlyList<string> texts, IReadOnlySet<string> redundant)
         => texts.Where(text => !redundant.Contains(text)).ToList();
+
+    /// <summary>既有分组菜单纯函数入口：转发到通用修剪纯函数。</summary>
+    public static IReadOnlyList<string> PruneGroupMenuTexts(IReadOnlyList<string> texts, IReadOnlySet<string> redundant)
+        => PruneMenuTexts(texts, redundant);
+
+    private static IReadOnlySet<string> TextSet(params string[] texts) => new HashSet<string>(texts, StringComparer.Ordinal);
+
+    /// <summary>判断按钮 tooltip 是否为当前「自动隐藏」文案（取字符串表当前值，测试缝）。</summary>
+    internal static bool IsAutoHideButtonToolTip(string? toolTipText)
+        => string.Equals(toolTipText, MewUIDockString.ToolTipAutoHide.Value, StringComparison.Ordinal);
 
     private static readonly MethodInfo DefineStyleRule = typeof(StyleSheet)
         .GetMethods()
@@ -318,6 +354,87 @@ public sealed class MewDockShell
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// 工具标题栏（DockCaption）隐藏「自动隐藏」按钮图标:Options/关闭保留;仅匹配 tooltip 为当前
+    /// ToolTipAutoHide 文案的按钮（ForTool 的自动隐藏）,不匹配 ForBorder 的「停靠」钉回按钮,
+    /// 也不触碰文档 tab（FlexTabButton）与边缘条按钮（FlexBorderButton/ExtendedBorderButton）。
+    /// </summary>
+    private void HideAutoHideButtons()
+    {
+        var captionType = typeof(DockingManager).Assembly.GetType("Aprillz.MewUI.MewDock.Extended.DockCaption");
+        if (captionType is null || TryGetRoot() is not { } root)
+        {
+            return;
+        }
+
+        VisitDockElements(root, element =>
+        {
+            if (!captionType.IsInstanceOfType(element) || element is not ContentControl { Content: Panel panel })
+            {
+                return;
+            }
+
+            foreach (var child in panel.Children)
+            {
+                if (child is Button button && IsAutoHideButtonToolTip(ToolTipText(button)))
+                {
+                    if (button.IsVisible)
+                    {
+                        button.IsVisible = false;
+                    }
+                    _hiddenAutoHideButtons.Add(button);
+                }
+            }
+        });
+    }
+
+    private static string? ToolTipText(FrameworkElement element)
+        => element.ToolTip is TextBlock textBlock ? textBlock.Text : null;
+
+    /// <summary>
+    /// 工具标题栏（DockCaption）的 Options 菜单在 MewDock 内由私有委托动态构建，不经过 DockingManager
+    /// 的 TabMenuOpening/GroupMenuOpening（那两个事件只覆盖 tab/组头右键菜单）。这里在 adapter 内反射
+    /// 包装该委托：原构建照跑后按当前字符串表剪掉「自动隐藏」；每实例仅包装一次保证 Tune 幂等。
+    /// </summary>
+    private void PruneToolCaptionMenus()
+    {
+        var assembly = typeof(DockingManager).Assembly;
+        var captionType = assembly.GetType("Aprillz.MewUI.MewDock.Extended.DockCaption");
+        var buildMenuField = captionType?.GetField("_buildMenu", BindingFlags.NonPublic | BindingFlags.Instance);
+        if (captionType is null || buildMenuField is null || TryGetRoot() is not { } root)
+        {
+            return;
+        }
+
+        VisitDockElements(root, element =>
+        {
+            if (captionType.IsInstanceOfType(element))
+            {
+                WireCaptionMenu(element, buildMenuField);
+            }
+        });
+    }
+
+    private void WireCaptionMenu(UIElement caption, FieldInfo buildMenuField)
+    {
+        if (!_configuredCaptionMenus.Add(caption))
+        {
+            return;
+        }
+
+        if (buildMenuField.GetValue(caption) is not Action<ContextMenu, CommandScope> buildMenu)
+        {
+            _configuredCaptionMenus.Remove(caption);
+            return;
+        }
+
+        buildMenuField.SetValue(caption, (Action<ContextMenu, CommandScope>)((menu, commands) =>
+        {
+            buildMenu(menu, commands);
+            PruneToolOptionsMenu(menu);
+        }));
     }
 
     /// <summary>
