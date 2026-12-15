@@ -41,7 +41,7 @@ Workbench 侧栏与底部面板的右上角工具标题栏（MewDock 的 `DockCa
 
 - **按钮隐藏**：在 `MewDockShell.Tune()` 中遍历视觉树，仅对运行时类型名为 `Aprillz.MewUI.MewDock.Extended.DockCaption` 的元素，检查其内容 `DockPanel` 直接子按钮：`ToolTip` 为 `TextBlock` 且其 `Text` 等于 `MewUIDockString.ToolTipAutoHide.Value`（当前字符串表值）时置 `IsVisible = false`。判定逻辑提取为纯函数（传入 tooltip 文本与当前自动隐藏文案），不按 GlyphKind 数值或按钮序号硬编码。
 - **菜单剪枝**：`Tune()` 对每个 `DockCaption` 用反射读取/包装私有 `_buildMenu` 委托（调用原委托后对菜单应用共用修剪）；已配置实例用 `HashSet<object>` 去重，提供内部计数测试缝。Options 冗余集合取 `{ MenuAutoHide.Value }`；底边组头冗余集合沿用 `{ MenuAutoHide.Value, MenuClose.Value }`。
-- **一处纯函数**：通用 `PruneMenuTexts(texts, redundant)` 与 `PruneMenu(menu, redundant)` 为唯一实现；`PruneGroupMenu` 与 Options 剪枝共用；冗余集合从 `MewUIDockString` 当前值构造；保留既有 `PruneGroupMenuTexts` 兼容入口指向通用纯函数。
+- **一处纯函数**：通用 `PruneMenuTexts(texts, redundant)` 与 `PruneMenu(menu, redundant)` 为唯一实现；`PruneGroupMenu` 与 Options 剪枝共用；冗余集合从 `MewUIDockString` 当前值构造；保留既有 `PruneGroupMenuTexts` 兼容入口指向通用纯函数。菜单项有效显示文案取 `MenuItem.ToString()`（0.20+ `MenuItem(Command)` 的 `Text` 属性为空，命令默认展示文本在 `Command.Presentation.DisplayText`；`ToString()` 走 `GetParsedText()`，显式文本与命令项均能命中）。
 - **共享逻辑边界**：按钮按 tooltip（`ToolTipAutoHide`）识别，菜单项按菜单文案（`MenuAutoHide`）识别，两者同源字符串表但入口不同；不建立跨语义的硬编码清单。
 - **不改动**：`Localize()` 文案表（`MenuAutoHide` 仍服务其它菜单与 `ForTool` 原菜单文本）；`WorkbenchView` 的事件订阅与底部组头剪枝条件；文档 tab / `FlexBorderButton` / `ExtendedBorderButton` / `ExtendedBorderBar` 行为；`Panel` 内「插件日志」视图内容；`Directory.Build.props` 的 0.2.1；MewUI 两包版本与引用；`Mew.Host` 以外的版本号。
 - **范围解释（★1）**：`DockCaption.ForTool` 同时服务侧栏、底面板与浮动工具窗口，故浮动工具窗口的 tool caption 一并生效；`ForBorder` 以其 tooltip 为「停靠」被排除。
@@ -77,8 +77,14 @@ Workbench 侧栏与底部面板的右上角工具标题栏（MewDock 的 `DockCa
 - 版本号常量 `AppVersion` 唯一来源：`src/Mew.Host/MewHost.cs`，本版提升为 `v0.3.5`（单行，先例 `c04d2e8`）。
 - ADR 索引：仓库原先没有 `docs/adr/README.md`，本版新建最小全量索引并列入 000305-01；README 无对应 UI 说明故不改。
 - 已知 WSL 基线失败只为对照，不是本版引入；验收比较的是失败清单不新增。
-- 实现补充（实施后回填）：
-  - 票 01（按钮隐藏）与票 02（Options 菜单剪枝）的最终实现、窄测数字与提交见各票 `## Comments`。
+- 实现结果（2026-12-15，WSL 无头验证）：
+  - 票 01 提交 `341db83`：`MewDockShell` 增 `HideAutoHideButtons` + 纯函数 `IsAutoHideButtonToolTip` + 测试缝 `HiddenAutoHideButtonCount`；只处理 `DockCaption` 子按钮，按当前 `ToolTipAutoHide` 文案隐藏。
+  - 票 02 提交 `3c0a48a`：菜单剪枝收敛为通用 `PruneMenuTexts`/`PruneMenu`；Options 冗余 `{自动隐藏}`、底边组头 `{自动隐藏, 关闭}`；`Tune()` 幂等包装 `_buildMenu` + 测试缝 `ConfiguredCaptionMenuCount`；有效文案改用 `MenuItem.ToString()`（0.21 命令菜单项 `Text` 为空，否则真实菜单剪不到）。
+  - 票 03 提交（本提交，`chore(release)`）：`AppVersion` → `v0.3.5`；ADR 000305 + `docs/adr/README.md` 索引落盘；spec/票据记录补齐；README 无对应说明未改；`Directory.Build.props` 0.2.1 未动。
+  - 构建：`dotnet build Mew.slnx` → 0 Error，仅既有 NU1903 警告 ×2（与基线一致）。
+  - 窄测：`dotnet test tests/Mew.Host.Tests --filter FullyQualifiedName~MewDockShell` → Failed 0 / Passed 19 / Total 19（新增 10 条，覆盖纯函数、真实无头 `DockCaption` 按钮/菜单/`ForBorder` 不误伤/`Tune` 幂等）。
+  - 全量（本分支跑 1 次）：`dotnet test tests/Mew.Host.Tests --no-build` → Total 180 / Passed 175 / Failed 5（约 6s，失败清单与基线 5 条完全相同，均为 WSL 缺 Windows 原生依赖）；`dotnet test tests/Mew.Launcher.Tests --no-build` → Total 104 / Passed 102 / Failed 2（约 0.5s，与基线相同）。
+  - `AppVersion` 唯一来源 `src/Mew.Host/MewHost.cs` 为 `v0.3.5`；仓库无 `--version` 命令行参数（`Program.cs` 不解析参数，版本用于托盘悬停提示），真机可核对托盘提示。
   - 只真机可验的项：见下方清单；自动化测试不替代真机走查。
 
 ### Windows 真机走查清单（v0.3.5）
