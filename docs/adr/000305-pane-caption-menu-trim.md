@@ -2,7 +2,7 @@
 
 > **一句话定调：在 `MewDockShell` adapter 内按 tooltip 字符串表值隐藏 `DockCaption` 的自动隐藏按钮，并反射包装其私有 `_buildMenu` 委托用统一纯函数剪掉 Options 的自动隐藏项；不改 MewUI 包与版本，不误伤文档 tab 与自动隐藏展开条。**
 
-**Status:** Proposed
+**Status:** Accepted
 
 ## Context
 
