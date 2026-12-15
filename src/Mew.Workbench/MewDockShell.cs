@@ -15,8 +15,8 @@ public sealed class MewDockShell
     private readonly DockingManager _docking;
     // 已接线「悬浮显示关闭按钮」的 tab 实例:布局变更重扫时去重,避免重复订阅鼠标事件。
     private readonly HashSet<object> _configuredTabClose = [];
-    // 已隐藏自动隐藏按钮的实例(测试缝：断言 Tune 幂等、不重复计入)。
-    private readonly HashSet<object> _hiddenAutoHideButtons = [];
+    // 已隐藏标题栏 pin 按钮（自动隐藏 / 停靠）的实例(测试缝：断言 Tune 幂等、不重复计入)。
+    private readonly HashSet<object> _hiddenCaptionPinButtons = [];
     // 已包装 Options 菜单构建委托的 DockCaption 实例:布局变更重扫时去重,避免重复包装。
     private readonly HashSet<object> _configuredCaptionMenus = [];
     // 停靠区边框覆盖样式按 StyleSheet.Define 追加注册(GetByType 从后往前匹配),只允许注册一次。
@@ -25,8 +25,8 @@ public sealed class MewDockShell
     /// <summary>已接线关闭悬浮的 tab 数（测试缝：断言 Tune 幂等不重复接线）。</summary>
     internal int ConfiguredTabCloseCount => _configuredTabClose.Count;
 
-    /// <summary>已隐藏自动隐藏按钮数（测试缝：断言 Tune 幂等、扩大范围不重复计入）。</summary>
-    internal int HiddenAutoHideButtonCount => _hiddenAutoHideButtons.Count;
+    /// <summary>已隐藏标题栏 pin 按钮数（测试缝：断言 Tune 幂等、扩大范围不重复计入）。</summary>
+    internal int HiddenCaptionPinButtonCount => _hiddenCaptionPinButtons.Count;
 
     /// <summary>已接线标题栏 Options 菜单剪枝的 DockCaption 数（测试缝：断言 Tune 幂等不重复包装）。</summary>
     internal int ConfiguredCaptionMenuCount => _configuredCaptionMenus.Count;
@@ -39,7 +39,7 @@ public sealed class MewDockShell
     /// <summary>
     /// 重申 MewDock 行为调参。幂等契约（ADR-000205）：可安全反复调用——每次 docking.Changed
     /// 或构建完成后调用,重复调用不重复接线、不重复注册样式。覆盖：停靠区边框覆盖样式（仅首次）、
-    /// TabSet 最大化禁用、细分隔条尺寸、最大化按钮视图层隐藏、工具标题栏自动隐藏按钮隐藏、工具标题栏 Options 菜单剪枝、
+    /// TabSet 最大化禁用、细分隔条尺寸、最大化按钮视图层隐藏、标题栏 pin 按钮（自动隐藏/停靠）全隐藏、标题栏 Options 菜单剪枝、
     /// tab 关闭按钮悬浮接线、分隔条光标。
     /// </summary>
     public void Tune()
@@ -52,7 +52,7 @@ public sealed class MewDockShell
         DisableTabSetMaximize();
         ThinDockSplitters();
         HideMaximizeButtons();
-        HideAutoHideButtons();
+        HideCaptionPinButtons();
         PruneToolCaptionMenus();
         ConfigureTabCloseHover();
         WireSplitterCursors();
@@ -85,7 +85,7 @@ public sealed class MewDockShell
     /// <summary>去掉底边组头菜单里与标题栏独立按钮同义的项（自动隐藏/关闭），保留浮动/关闭全部等入口。</summary>
     public static void PruneGroupMenu(ContextMenu menu) => PruneMenu(menu, RedundantGroupMenuTexts());
 
-    /// <summary>工具标题栏 Options 菜单剪枝入口：去掉「自动隐藏」，保留浮动/关闭。</summary>
+    /// <summary>标题栏 Options 菜单剪枝入口：去掉「自动隐藏」与「停靠」，保留浮动/关闭。</summary>
     public static void PruneToolOptionsMenu(ContextMenu menu) => PruneMenu(menu, RedundantToolOptionsMenuTexts());
 
     /// <summary>分组菜单冗余文案的当前集合：取字符串表现值而非硬编码（单一事实来源，本地化改动不再两处同步）。</summary>
@@ -93,9 +93,13 @@ public sealed class MewDockShell
         MewUIDockString.MenuAutoHide.Value,
         MewUIDockString.MenuClose.Value);
 
-    /// <summary>工具标题栏 Options 菜单冗余文案的当前集合：仅「自动隐藏」（保留浮动/关闭）。</summary>
+    /// <summary>
+    /// 标题栏 Options 菜单冗余文案的当前集合：「自动隐藏」（ForTool 菜单）与「停靠」（ForBorder 菜单）；
+    /// 与 pin 按钮全藏同口径（两种 pin 都已隐藏，菜单里的对应项一并剪掉），保留浮动/关闭。
+    /// </summary>
     public static IReadOnlySet<string> RedundantToolOptionsMenuTexts() => TextSet(
-        MewUIDockString.MenuAutoHide.Value);
+        MewUIDockString.MenuAutoHide.Value,
+        MewUIDockString.MemuDock.Value);
 
     /// <summary>
     /// 剪掉菜单中文本命中冗余集合的 MenuItem（保留分隔线与其它项）；唯一菜单应用实现。
@@ -126,9 +130,14 @@ public sealed class MewDockShell
 
     private static IReadOnlySet<string> TextSet(params string[] texts) => new HashSet<string>(texts, StringComparer.Ordinal);
 
-    /// <summary>判断按钮 tooltip 是否为当前「自动隐藏」文案（取字符串表当前值，测试缝）。</summary>
-    internal static bool IsAutoHideButtonToolTip(string? toolTipText)
-        => string.Equals(toolTipText, MewUIDockString.ToolTipAutoHide.Value, StringComparison.Ordinal);
+    /// <summary>
+    /// 判断标题栏按钮 tooltip 是否为 pin（取消停靠/停靠）文案：两种 DockCaption 的 pin 同属一类，
+    /// ForTool 的 tooltip 为 ToolTipAutoHide（自动隐藏），ForBorder 的为 ToolTipDock（停靠）。
+    /// 取字符串表当前值，不硬编码中文（测试缝）。
+    /// </summary>
+    internal static bool IsCaptionPinButtonToolTip(string? toolTipText)
+        => string.Equals(toolTipText, MewUIDockString.ToolTipAutoHide.Value, StringComparison.Ordinal)
+            || string.Equals(toolTipText, MewUIDockString.ToolTipDock.Value, StringComparison.Ordinal);
 
     private static readonly MethodInfo DefineStyleRule = typeof(StyleSheet)
         .GetMethods()
@@ -357,11 +366,12 @@ public sealed class MewDockShell
     }
 
     /// <summary>
-    /// 工具标题栏（DockCaption）隐藏「自动隐藏」按钮图标:Options/关闭保留;仅匹配 tooltip 为当前
-    /// ToolTipAutoHide 文案的按钮（ForTool 的自动隐藏）,不匹配 ForBorder 的「停靠」钉回按钮,
-    /// 也不触碰文档 tab（FlexTabButton）与边缘条按钮（FlexBorderButton/ExtendedBorderButton）。
+    /// 标题栏（DockCaption）隐藏 pin 按钮图标：只剩 Options/关闭。ForTool（侧栏/面板/浮动工具窗）的 pin
+    /// tooltip 是 ToolTipAutoHide（自动隐藏），ForBorder（自动隐藏展开条）的 pin tooltip 是 ToolTipDock（停靠），
+    /// 两者都算 pin 一并隐藏；停靠能力未删（仍可经自动隐藏边缘条按钮 FlexBorderButton 的右键菜单、
+    /// DockPane.Pin() 等既有入口触发）；不触碰文档 tab（FlexTabButton）与边缘条按钮（FlexBorderButton/ExtendedBorderButton）。
     /// </summary>
-    private void HideAutoHideButtons()
+    private void HideCaptionPinButtons()
     {
         var captionType = typeof(DockingManager).Assembly.GetType("Aprillz.MewUI.MewDock.Extended.DockCaption");
         if (captionType is null || TryGetRoot() is not { } root)
@@ -378,13 +388,13 @@ public sealed class MewDockShell
 
             foreach (var child in panel.Children)
             {
-                if (child is Button button && IsAutoHideButtonToolTip(ToolTipText(button)))
+                if (child is Button button && IsCaptionPinButtonToolTip(ToolTipText(button)))
                 {
                     if (button.IsVisible)
                     {
                         button.IsVisible = false;
                     }
-                    _hiddenAutoHideButtons.Add(button);
+                    _hiddenCaptionPinButtons.Add(button);
                 }
             }
         });
@@ -394,9 +404,9 @@ public sealed class MewDockShell
         => element.ToolTip is TextBlock textBlock ? textBlock.Text : null;
 
     /// <summary>
-    /// 工具标题栏（DockCaption）的 Options 菜单在 MewDock 内由私有委托动态构建，不经过 DockingManager
+    /// 标题栏（DockCaption）的 Options 菜单在 MewDock 内由私有委托动态构建，不经过 DockingManager
     /// 的 TabMenuOpening/GroupMenuOpening（那两个事件只覆盖 tab/组头右键菜单）。这里在 adapter 内反射
-    /// 包装该委托：原构建照跑后按当前字符串表剪掉「自动隐藏」；每实例仅包装一次保证 Tune 幂等。
+    /// 包装该委托：原构建照跑后按当前字符串表剪掉「自动隐藏」与「停靠」；每实例仅包装一次保证 Tune 幂等。
     /// </summary>
     private void PruneToolCaptionMenus()
     {

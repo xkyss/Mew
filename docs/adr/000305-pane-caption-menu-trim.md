@@ -47,3 +47,12 @@ v0.3.5 用户要求调整 Workbench 侧栏（SideBar）与底部面板（Panel�
 ## Alternatives Rejected
 
 见 Considered Options：`WithHeaderFactory`（够不到 `DockCaption` 按钮/菜单且自造语义）、样式覆盖（无法按按钮区分与覆盖动态菜单）、改包/升版（违反锁版约束）、文案置空（留空白项）、维持现状（不满足需求）。
+
+## 补充口径（2026-12-15，fix 不占版本号；仍属 v0.3.5 / ADR 000305）
+
+v0.3.5 落地时判定只匹配 `ToolTipAutoHide`（`DockCaption.ForTool` 的 pin），因此 `DockCaption.ForBorder`（自动隐藏展开条，pin tooltip = `ToolTipDock`「停靠」）的 pin 按钮仍可见——owner 在底部 Panel 上看到的就是「停靠」。按 owner 原话「Panel/侧边栏只需保留 `Options` 和 `Close`」收敛为：
+
+1. **pin 判定扩为两种 tooltip**：`IsCaptionPinButtonToolTip` = `ToolTipAutoHide.Value ∪ ToolTipDock.Value`（取字符串表当前值，不硬编码中文）→ 侧栏/面板（`ForTool`）与自动隐藏展开条（`ForBorder`）的标题栏都只剩 **Options（⋯）+ Close（×）**；文档 tab（`FlexTabButton`）、边缘条按钮（`FlexBorderButton`/`ExtendedBorderButton`）零变化。
+2. **Options 冗余集合加「停靠」**：`RedundantToolOptionsMenuTexts()` = `{ MenuAutoHide.Value, MemuDock.Value }`（上游字符串表成员名拼写为 `MemuDock`）→ `ForBorder` 菜单从 **停靠 / 浮动 / 关闭** 变为 **浮动 / 关闭**；`ForTool` 菜单仍为 **浮动 / 关闭**。仍走既有唯一实现 `PruneMenu`/`PruneMenuTexts`，不新增第二套剪枝。
+3. **能力未删**：停靠/自动隐藏仍是模型动作（`DockAction.PinTool`/`UnpinTool`、`DockPane.Pin()`），入口保留在自动隐藏边缘条按钮（`FlexBorderButton`）右键菜单、非文档 tab 右键与侧栏组头右键菜单；底部组头菜单剪枝（`PruneGroupMenu`，`{ MenuAutoHide, MenuClose }`）不变。
+4. 测试缝改名为「pin」语义：`HiddenCaptionPinButtonCount`、`IsCaptionPinButtonToolTip`、`HideCaptionPinButtons`；幂等契约不变（`HashSet<object>` 去重、重复 `Tune()` 计数稳定）。
