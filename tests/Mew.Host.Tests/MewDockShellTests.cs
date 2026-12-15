@@ -91,7 +91,7 @@ public class MewDockShellTests
         shell.Tune();
 
         Assert.Equal(0, shell.ConfiguredTabCloseCount);
-        Assert.Equal(0, shell.HiddenAutoHideButtonCount);
+        Assert.Equal(0, shell.HiddenCaptionPinButtonCount);
         Assert.Equal(0, shell.ConfiguredCaptionMenuCount);
         Assert.False(shell.ZoneStylesApplied); // 子树未就绪:注册未发生,守卫不置位
     }
@@ -148,22 +148,22 @@ public class MewDockShellCaptionTrimTests
     private static readonly Type CaptionType = typeof(DockingManager).Assembly
         .GetType("Aprillz.MewUI.MewDock.Extended.DockCaption", throwOnError: true)!;
 
-    // ---- 工具标题栏自动隐藏按钮隐藏（票据 01） ----
+    // ---- 标题栏 pin 按钮隐藏（autoHide / dock 两种） ----
 
     [Fact]
-    public void IsAutoHideButtonToolTip_按字符串表当前文案匹配_其它按钮不匹配()
+    public void IsCaptionPinButtonToolTip_两种pin文案都算_其它按钮不匹配()
     {
         MewDockShell.Localize();
 
-        Assert.True(MewDockShell.IsAutoHideButtonToolTip("自动隐藏"));
-        Assert.False(MewDockShell.IsAutoHideButtonToolTip("停靠"));
-        Assert.False(MewDockShell.IsAutoHideButtonToolTip("关闭"));
-        Assert.False(MewDockShell.IsAutoHideButtonToolTip("Options"));
-        Assert.False(MewDockShell.IsAutoHideButtonToolTip(null));
+        Assert.True(MewDockShell.IsCaptionPinButtonToolTip("自动隐藏")); // ForTool 的 pin
+        Assert.True(MewDockShell.IsCaptionPinButtonToolTip("停靠"));   // ForBorder 的 pin
+        Assert.False(MewDockShell.IsCaptionPinButtonToolTip("关闭"));
+        Assert.False(MewDockShell.IsCaptionPinButtonToolTip("Options"));
+        Assert.False(MewDockShell.IsCaptionPinButtonToolTip(null));
     }
 
     [Fact]
-    public void Tune_工具标题栏_隐藏自动隐藏按钮_保留Options与关闭_展开条停靠按钮不误伤()
+    public void Tune_标题栏_两种pin都隐藏_只留Options与关闭()
     {
         MewDockShell.Localize();
         var docking = new DockingManager();
@@ -199,14 +199,16 @@ public class MewDockShellCaptionTrimTests
                 .Where(b => ToolTipText(b) == MewUIDockString.ToolTipDock.Value)
                 .ToList();
             Assert.NotEmpty(dockButtons);
-            Assert.All(dockButtons, b => Assert.True(b.IsVisible));
+            Assert.All(dockButtons, b => Assert.False(b.IsVisible));
+            Assert.Contains(buttons, b => ToolTipText(b) == MewUIDockString.ToolTipOptions.Value && b.IsVisible);
+            Assert.Contains(buttons, b => ToolTipText(b) == MewUIDockString.ToolTipClose.Value && b.IsVisible);
         }
 
-        Assert.True(shell.HiddenAutoHideButtonCount > 0);
+        Assert.True(shell.HiddenCaptionPinButtonCount > 0);
     }
 
     [Fact]
-    public void Tune_自动隐藏展开条_钉回停靠按钮仍可见()
+    public void Tune_自动隐藏展开条_钉回停靠按钮一并隐藏_菜单只剩浮动与关闭()
     {
         MewDockShell.Localize();
         var docking = new DockingManager();
@@ -223,11 +225,16 @@ public class MewDockShellCaptionTrimTests
         var dockButton = CaptionButtons(borderCaption!)
             .FirstOrDefault(b => ToolTipText(b) == MewUIDockString.ToolTipDock.Value);
         Assert.NotNull(dockButton);
-        Assert.True(dockButton!.IsVisible);
+        Assert.False(dockButton!.IsVisible);
+        // pin 按钮与菜单里的「停靠」都收起；停靠能力本身仍在（自动隐藏边缘条按钮右键菜单 / DockPane.Pin()）。
+        var texts = BuildCaptionMenuTexts(borderCaption);
+        Assert.DoesNotContain(MewUIDockString.MemuDock.Value, texts);
+        Assert.Contains(MewUIDockString.MenuFloat.Value, texts);
+        Assert.Contains(MewUIDockString.MenuClose.Value, texts);
     }
 
     [Fact]
-    public void Tune_工具标题栏_连调两次_隐藏按钮计数稳定且按钮保持隐藏()
+    public void Tune_标题栏_连调两次_隐藏按钮计数稳定且按钮保持隐藏()
     {
         MewDockShell.Localize();
         var docking = new DockingManager();
@@ -235,11 +242,11 @@ public class MewDockShellCaptionTrimTests
         var shell = new MewDockShell(docking);
 
         shell.Tune();
-        var afterFirst = shell.HiddenAutoHideButtonCount;
+        var afterFirst = shell.HiddenCaptionPinButtonCount;
         shell.Tune();
 
         Assert.True(afterFirst > 0);
-        Assert.Equal(afterFirst, shell.HiddenAutoHideButtonCount);
+        Assert.Equal(afterFirst, shell.HiddenCaptionPinButtonCount);
         var toolCaption = FindElements(docking, CaptionType)
             .First(c => ParentTypeName(c) == "FlexTabSetView");
         var autoHide = CaptionButtons(toolCaption)
@@ -247,37 +254,62 @@ public class MewDockShellCaptionTrimTests
         Assert.All(autoHide, b => Assert.False(b.IsVisible));
     }
 
+    [Fact]
+    public void Tune_展开条标题栏_连调两次_隐藏按钮计数稳定且停靠按住隐藏()
+    {
+        MewDockShell.Localize();
+        var docking = new DockingManager();
+        docking.AddToolPane("侧栏", new StackPanel(), DockEdge.Left, "side");
+        var shell = new MewDockShell(docking);
+        shell.Tune();
+
+        docking.Groups.First(g => !g.IsDocument).Unpin();
+        shell.Tune();
+        var afterFirst = shell.HiddenCaptionPinButtonCount;
+        shell.Tune();
+
+        Assert.True(afterFirst > 0);
+        Assert.Equal(afterFirst, shell.HiddenCaptionPinButtonCount);
+        var borderCaption = FindElements(docking, CaptionType)
+            .First(c => ParentTypeName(c) == "ExtendedBorderBar");
+        var dockButtons = CaptionButtons(borderCaption)
+            .Where(b => ToolTipText(b) == MewUIDockString.ToolTipDock.Value);
+        Assert.All(dockButtons, b => Assert.False(b.IsVisible));
+    }
+
     // ---- Options 菜单剪枝（票据 02） ----
 
     [Fact]
-    public void RedundantToolOptionsMenuTexts_仅当前自动隐藏文案_保留浮动与关闭()
+    public void RedundantToolOptionsMenuTexts_含自动隐藏与停靠_保留浮动与关闭()
     {
         MewDockShell.Localize();
 
         var redundant = MewDockShell.RedundantToolOptionsMenuTexts();
 
-        Assert.Contains("自动隐藏", redundant);
-        Assert.DoesNotContain("浮动", redundant);
-        Assert.DoesNotContain("关闭", redundant);
+        Assert.Contains(MewUIDockString.MenuAutoHide.Value, redundant);
+        Assert.Contains(MewUIDockString.MemuDock.Value, redundant);
+        Assert.DoesNotContain(MewUIDockString.MenuFloat.Value, redundant);
+        Assert.DoesNotContain(MewUIDockString.MenuClose.Value, redundant);
     }
 
     [Fact]
-    public void PruneMenuTexts_Options冗余_摘除自动隐藏保留浮动与关闭()
+    public void PruneMenuTexts_Options冗余_摘除自动隐藏与停靠保留浮动与关闭()
     {
         MewDockShell.Localize();
 
         var kept = MewDockShell.PruneMenuTexts(
-            ["浮动", "自动隐藏", "关闭"],
+            ["浮动", "自动隐藏", "停靠", "关闭"],
             MewDockShell.RedundantToolOptionsMenuTexts());
 
         Assert.Equal(["浮动", "关闭"], kept);
     }
 
     [Fact]
-    public void PruneToolOptionsMenu_真实菜单_仅摘除自动隐藏()
+    public void PruneToolOptionsMenu_真实菜单_摘除自动隐藏与停靠()
     {
         MewDockShell.Localize();
         var menu = new ContextMenu();
+        menu.AddItem("停靠", true);
         menu.AddItem("浮动", true);
         menu.AddItem("自动隐藏", true);
         menu.AddItem("关闭", true);
@@ -309,7 +341,7 @@ public class MewDockShellCaptionTrimTests
     }
 
     [Fact]
-    public void Tune_已接线DockCaption_Options菜单构建后无自动隐藏_保留浮动与关闭()
+    public void Tune_已接线DockCaption_Options菜单无自动隐藏与停靠_保留浮动与关闭()
     {
         MewDockShell.Localize();
         var docking = new DockingManager();
@@ -339,9 +371,9 @@ public class MewDockShellCaptionTrimTests
         foreach (var caption in borderCaptions)
         {
             var texts = BuildCaptionMenuTexts(caption);
-            Assert.Contains(MewUIDockString.MemuDock.Value, texts);
             Assert.Contains(MewUIDockString.MenuFloat.Value, texts);
             Assert.Contains(MewUIDockString.MenuClose.Value, texts);
+            Assert.DoesNotContain(MewUIDockString.MemuDock.Value, texts);
             Assert.DoesNotContain(MewUIDockString.MenuAutoHide.Value, texts);
         }
     }
