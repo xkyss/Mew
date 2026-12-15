@@ -15,11 +15,16 @@ public sealed class MewDockShell
     private readonly DockingManager _docking;
     // 已接线「悬浮显示关闭按钮」的 tab 实例:布局变更重扫时去重,避免重复订阅鼠标事件。
     private readonly HashSet<object> _configuredTabClose = [];
+    // 已隐藏自动隐藏按钮的实例(测试缝：断言 Tune 幂等、不重复计入)。
+    private readonly HashSet<object> _hiddenAutoHideButtons = [];
     // 停靠区边框覆盖样式按 StyleSheet.Define 追加注册(GetByType 从后往前匹配),只允许注册一次。
     private bool _zoneStylesApplied;
 
     /// <summary>已接线关闭悬浮的 tab 数（测试缝：断言 Tune 幂等不重复接线）。</summary>
     internal int ConfiguredTabCloseCount => _configuredTabClose.Count;
+
+    /// <summary>已隐藏自动隐藏按钮数（测试缝：断言 Tune 幂等、扩大范围不重复计入）。</summary>
+    internal int HiddenAutoHideButtonCount => _hiddenAutoHideButtons.Count;
 
     /// <summary>边框覆盖样式是否已成功注册（测试缝：子树未就绪时应为 false 并在后续 Tune 重试）。</summary>
     internal bool ZoneStylesApplied => _zoneStylesApplied;
@@ -29,7 +34,7 @@ public sealed class MewDockShell
     /// <summary>
     /// 重申 MewDock 行为调参。幂等契约（ADR-000205）：可安全反复调用——每次 docking.Changed
     /// 或构建完成后调用,重复调用不重复接线、不重复注册样式。覆盖：停靠区边框覆盖样式（仅首次）、
-    /// TabSet 最大化禁用、细分隔条尺寸、最大化按钮视图层隐藏、tab 关闭按钮悬浮接线、分隔条光标。
+    /// TabSet 最大化禁用、细分隔条尺寸、最大化按钮视图层隐藏、工具标题栏自动隐藏按钮隐藏、tab 关闭按钮悬浮接线、分隔条光标。
     /// </summary>
     public void Tune()
     {
@@ -41,6 +46,7 @@ public sealed class MewDockShell
         DisableTabSetMaximize();
         ThinDockSplitters();
         HideMaximizeButtons();
+        HideAutoHideButtons();
         ConfigureTabCloseHover();
         WireSplitterCursors();
     }
@@ -93,6 +99,10 @@ public sealed class MewDockShell
     /// <summary>修剪纯函数：给定菜单项文本与冗余集合，返回应保留的文本（测试缝）。</summary>
     public static IReadOnlyList<string> PruneGroupMenuTexts(IReadOnlyList<string> texts, IReadOnlySet<string> redundant)
         => texts.Where(text => !redundant.Contains(text)).ToList();
+
+    /// <summary>判断按钮 tooltip 是否为当前「自动隐藏」文案（取字符串表当前值，测试缝）。</summary>
+    internal static bool IsAutoHideButtonToolTip(string? toolTipText)
+        => string.Equals(toolTipText, MewUIDockString.ToolTipAutoHide.Value, StringComparison.Ordinal);
 
     private static readonly MethodInfo DefineStyleRule = typeof(StyleSheet)
         .GetMethods()
@@ -319,6 +329,43 @@ public sealed class MewDockShell
             }
         }
     }
+
+    /// <summary>
+    /// 工具标题栏（DockCaption）隐藏「自动隐藏」按钮图标:Options/关闭保留;仅匹配 tooltip 为当前
+    /// ToolTipAutoHide 文案的按钮（ForTool 的自动隐藏）,不匹配 ForBorder 的「停靠」钉回按钮,
+    /// 也不触碰文档 tab（FlexTabButton）与边缘条按钮（FlexBorderButton/ExtendedBorderButton）。
+    /// </summary>
+    private void HideAutoHideButtons()
+    {
+        var captionType = typeof(DockingManager).Assembly.GetType("Aprillz.MewUI.MewDock.Extended.DockCaption");
+        if (captionType is null || TryGetRoot() is not { } root)
+        {
+            return;
+        }
+
+        VisitDockElements(root, element =>
+        {
+            if (!captionType.IsInstanceOfType(element) || element is not ContentControl { Content: Panel panel })
+            {
+                return;
+            }
+
+            foreach (var child in panel.Children)
+            {
+                if (child is Button button && IsAutoHideButtonToolTip(ToolTipText(button)))
+                {
+                    if (button.IsVisible)
+                    {
+                        button.IsVisible = false;
+                    }
+                    _hiddenAutoHideButtons.Add(button);
+                }
+            }
+        });
+    }
+
+    private static string? ToolTipText(FrameworkElement element)
+        => element.ToolTip is TextBlock textBlock ? textBlock.Text : null;
 
     /// <summary>
     /// 编辑器 tab 的「×」关闭按钮仅鼠标悬浮时显示,且 tab 宽度不随悬浮/按钮显隐变化。
