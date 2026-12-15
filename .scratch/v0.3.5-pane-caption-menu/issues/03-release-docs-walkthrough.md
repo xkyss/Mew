@@ -23,4 +23,4 @@
   - 窄测：`dotnet test tests/Mew.Host.Tests --filter FullyQualifiedName~MewDockShell` → Failed 0 / Passed 19 / Total 19。
   - 仅真机验证项：Windows 真实窗口的按钮显隐/占位/点击、Options 菜单实际弹出与操作、浮动工具窗口范围确认、托盘版本提示，清单见 `spec.md`「Windows 真机走查清单」。
 
-> 协调者收口（2026-12-15，合并 `MERGE`）：可机器验的验收项已勾（窄测 19/19；全量 Host 5 失败/175 通过、Launcher 2 失败/102 通过 —— 失败项与 develop 基线完全相同，均为 WSL 缺 Windows 原生依赖；`dotnet build Mew.slnx` 0 error/2 既有 NU1903 警告）。Windows 真机走查清单见 `spec.md` 与票 03。
+> 协调者收口（2026-12-15，合并 `3e62a1c`）：可机器验的验收项已勾（窄测 19/19；全量 Host 5 失败/175 通过、Launcher 2 失败/102 通过 —— 失败项与 develop 基线完全相同，均为 WSL 缺 Windows 原生依赖；`dotnet build Mew.slnx` 0 error/2 既有 NU1903 警告）。Windows 真机走查清单见 `spec.md` 与票 03。

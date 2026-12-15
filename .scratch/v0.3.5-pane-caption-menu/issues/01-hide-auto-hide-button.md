@@ -19,4 +19,4 @@
 - 窄测命令与结果：`dotnet build Mew.slnx` 通过（0 Error；仅既有 NU1903 警告）；`dotnet test tests/Mew.Host.Tests --filter FullyQualifiedName~MewDockShell` → Failed 0, Passed 13, Skipped 0, Total 13, Duration 143 ms。覆盖：纯函数判定（自动隐藏 vs 停靠/关闭/Options/null）、真实无头 `DockingManager` 下侧栏+面板工具标题栏自动隐藏按钮隐藏且 Options/关闭可见、`ForBorder` 展开条停靠按钮保持可见、`Tune` 连调两次计数稳定且按钮保持隐藏、空停靠计数 0。
 - 仅能真机验证：按钮在 Windows 真实窗口的像素显隐/占位与点击区域（见 spec「Windows 真机走查清单」）；本票未自行勾选验收项。
 
-> 协调者收口（2026-12-15，合并 `MERGE`）：可机器验的验收项已勾（窄测 19/19；全量 Host 5 失败/175 通过、Launcher 2 失败/102 通过 —— 失败项与 develop 基线完全相同，均为 WSL 缺 Windows 原生依赖；`dotnet build Mew.slnx` 0 error/2 既有 NU1903 警告）。Windows 真机走查清单见 `spec.md` 与票 03。
+> 协调者收口（2026-12-15，合并 `3e62a1c`）：可机器验的验收项已勾（窄测 19/19；全量 Host 5 失败/175 通过、Launcher 2 失败/102 通过 —— 失败项与 develop 基线完全相同，均为 WSL 缺 Windows 原生依赖；`dotnet build Mew.slnx` 0 error/2 既有 NU1903 警告）。Windows 真机走查清单见 `spec.md` 与票 03。
