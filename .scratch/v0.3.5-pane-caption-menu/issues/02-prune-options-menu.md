@@ -15,4 +15,8 @@
 
 ## Comments
 
-- 待实施。
+- 2026-12-15（WSL 无头验证）已实施：`MewDockShell` 的菜单剪枝收敛为通用纯函数 `PruneMenuTexts` + `PruneMenu`；`PruneGroupMenu`（底边组头，冗余 `{MenuAutoHide, MenuClose}`）与新增 `PruneToolOptionsMenu`（标题栏 Options，冗余 `{MenuAutoHide}`）共用实现，冗余集合取 `MewUIDockString` 当前值；`PruneGroupMenuTexts` 保留为转发兼容入口。
+- Options 菜单接入：`Tune()` 新增 `PruneToolCaptionMenus()`，反射包装 `DockCaption` 私有 `_buildMenu` 委托（原构建照跑后调 `PruneToolOptionsMenu`）；`_configuredCaptionMenus` 去重、内部计数 `ConfiguredCaptionMenuCount` 锁幂等；不依赖不存在的公开事件（MewDock 0.22.1 的 Options 菜单不走 `TabMenuOpening`/`GroupMenuOpening`）。
+- **核实补充（0.22.1 命令菜单项）**：`MenuItem(Command)` 的 `Text` 属性为空，实际显示文案在 `Command.Presentation.DisplayText`；改用 `MenuItem.ToString()`（内部走 `GetParsedText()`）取有效文案，否则 Options 与真实分组菜单的命令项都会匹配不到。补了真实命令菜单项用例 `PruneGroupMenu_真实命令菜单项_按显示文案摘除自动隐藏与关闭`。
+- 窄测命令与结果：`dotnet build Mew.slnx` 通过（0 Error，仅既有 NU1903 警告）；`dotnet test tests/Mew.Host.Tests --filter FullyQualifiedName~MewDockShell` → Failed 0, Passed 19, Skipped 0, Total 19, Duration 124 ms。覆盖：Options 冗余集合、通用纯函数、真实 `ContextMenu`（文本项+命令项）、真实无头 `DockCaption` Options 菜单构建（工具组仅浮动/关闭；`ForBorder` 停靠/浮动/关闭）、`Tune` 连调计数稳定且菜单项不重复。
+- 仅能真机验证：Windows 真实窗口点击 Options 弹出菜单、菜单项点击生效（浮动/关闭），见 spec「Windows 真机走查清单」；本票未自行勾选验收项。
