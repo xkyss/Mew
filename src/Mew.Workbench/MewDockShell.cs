@@ -522,7 +522,7 @@ public sealed class MewDockShell
             glyph.IsVisible = false;
         }
         closeButton.IsHitTestVisible = false;
-        tab.MouseEnter += () =>
+        tab.MouseEnter += _ =>
         {
             if (glyph is not null)
             {
@@ -530,7 +530,7 @@ public sealed class MewDockShell
             }
             closeButton.IsHitTestVisible = true;
         };
-        tab.MouseLeave += () =>
+        tab.MouseLeave += _ =>
         {
             if (glyph is not null)
             {

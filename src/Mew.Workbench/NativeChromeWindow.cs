@@ -364,17 +364,16 @@ public sealed class NativeChromeWindow : Window
     /// </summary>
     internal sealed class AlphaTextPanel : ContentControl
     {
-        protected override void RenderSubtree(IGraphicsContext context)
+        protected override void OnRender(IGraphicsContext context)
         {
+            base.OnRender(context);
             context.EnableAlphaTextHint = true;
-            try
-            {
-                base.RenderSubtree(context);
-            }
-            finally
-            {
-                context.EnableAlphaTextHint = false;
-            }
+        }
+
+        protected override void OnRenderOverlay(IGraphicsContext context)
+        {
+            context.EnableAlphaTextHint = false;
+            base.OnRenderOverlay(context);
         }
     }
 }
