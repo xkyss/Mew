@@ -32,7 +32,10 @@ public static class TitleBarBuilder
             .Height(28)
             .DrawBottomSeparator(false)
             .Background(Color.Transparent);
-        var scope = menuBar.Commands;
+        // MewUI 0.23 回归 workaround：MenuBar 重新获得焦点时把 _focusReturn（上一个焦点元素）当作命令目标，
+        // 导致 ContextMenu 在非 MenuBar 的目标上下文解析不到 MenuBar.Commands 里的命令（子项全部禁用/点不动）。
+        // 注册到窗口作用域：命令解析链在目标上下文未命中时会回退到 Window.Commands，不受错误目标影响。
+        var scope = TitleBarCommandScope(window);
         menuBar.Items(
             SubMenu("_File", new Menu()
                 .Item(MewCommands.Register(scope, "mew.settings", "设置", openSettings))
@@ -59,6 +62,9 @@ public static class TitleBarBuilder
         window.TitleBarRight.Add(themeButton);
         return themeButton;
     }
+
+    /// <summary>标题栏菜单命令的注册作用域（测试缝）：挂窗口作用域，规避 0.23 MenuBar 错误捕获命令目标。</summary>
+    internal static CommandScope TitleBarCommandScope(Window window) => window.Commands;
 
     /// <summary>顶层菜单项 + 子菜单（0.20 菜单模型:MenuItem.Text + SubMenu 引用）。</summary>
     private static MenuItem SubMenu(string text, Menu subMenu) => new MenuItem(text).SubMenu(subMenu);
