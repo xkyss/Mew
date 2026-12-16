@@ -16,4 +16,11 @@
 
 ## Comments
 
-- 待实施后回填：全量两工程数字/耗时/失败差异、构建与窄测最终数字、报告路径、交接说明（协调者勾票）。
+- 2026-12-16（WSL，收口）：`dotnet build Mew.slnx` → Build succeeded，0 Error / 2 Warning（仅既有 NU1903 `Microsoft.DotNet.ILCompiler` 10.0.11，restore 一条 + build 一条）。
+- 全量（各跑 1 次，本分支）：
+  - `dotnet test tests/Mew.Host.Tests --no-build` → **Failed 5 / Passed 178 / Skipped 0 / Total 183 / Duration 4 s（wall 5.58 s）**；失败逐条与基线相同（`HostCompositionTests.Configure_真实Launcher加假模块_Build成功_五区含各模块贡献`、`HostCompositionTests.组装_跨模块停靠ID冲突_Build拒绝`、`PluginDllLoaderTests.Load_真实Launcher_作为T2加载成功`、`PluginHostCompositionTests.PluginHost_未Build前_可重复注册模块`、`PluginHostCompositionTests.PluginHost_真实Launcher_Build成功_五区含贡献`，均缺 `SHELL32.dll`）；基线 176 通过/5 失败（总 181），本轮新增 2 项窄测（总 183/通过 178），**无新增失败**。
+  - `dotnet test tests/Mew.Launcher.Tests --no-build` → **Failed 2 / Passed 102 / Skipped 0 / Total 104 / Duration 390 ms（wall 1.28 s）**；失败逐条与基线相同（`LauncherModuleTests.Configure_贡献五区与设置节_注册搜索源_Build通过`、`LauncherModuleTests.Configure_非SettingsService实现_仅按契约读写不崩溃`，缺 `SHELL32.dll`），**无新增失败**。
+- 窄测最终：`dotnet test tests/Mew.Host.Tests --no-build --filter FullyQualifiedName~MewDockShell` → Failed 0 / Passed 22 / Total 22 / Duration 144 ms。
+- 交付文档：`.scratch/v0.4.0-mewui-upgrade/spec.md` 已回填实现结果/全量数字/Windows 走查清单；`.scratch/v0.4.0-mewui-upgrade/report.md` 7 节交付报告（含 0.23 破坏性清单、每票提交、反射/workaround 核对、关键假设+★ 含 Ruova 风险、真机清单、账本一行）。
+- 提交纪律核对：未 push、未碰 `main`、未自行建/删 worktree、未自行合回 develop、未自行勾票/勾验收项；主工作区 `/home/xkyii/code/Mew` 未触碰。提交：`docs(scratch): 票 04 收口回归证据与交付报告`（SHA 见 `git log --grep="票 04"`）。
+- 只能真机验：见 spec/report 第 6 节 Windows 走查清单（AOT 发布、五区/主题/托盘/热键/标题栏/侧栏面板菜单/分隔条/tab 关闭悬浮/#253 单击/系统关机等）；交接给协调者收口勾票。

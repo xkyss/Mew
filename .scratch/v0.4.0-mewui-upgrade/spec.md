@@ -80,7 +80,7 @@ MewUI 0.23.0（2026-12-13 发布，`Aprillz.MewUI` 与 `Aprillz.MewUI.MewDock` �
   - 窄测：`dotnet build Mew.slnx && dotnet test tests/Mew.Host.Tests --no-build --filter FullyQualifiedName~MewDockShell` → Failed 0 / Passed 22 / Total 22 / Duration 144 ms（既有 20 项适配后全绿 + 新增 2 项样式/关闭悬浮窄测）。
   - #253：上游 0.22.0 已修、本仓 `5b6c03f` 已恢复三处 ToolTip；本轮核对三处仍在（`WorkbenchView.cs:396`、`TitleBarBuilder.cs:54`、`PluginHostApp.cs:247`），不再摘除/恢复。
   - 版本与文档：`src/Mew.Host/MewHost.cs:19` `AppVersion` = `v0.4.0`；ADR-000400-01（Proposed）+ ADR 索引 + ADR-000101-01 修订注记；`Directory.Build.props` 0.2.1 未动；README 无 MewUI 版本号说明未改。
-  - 全量测试与最终交接数字：票 04 收口回填。
+  - 收口全量（票 04，各跑 1 次）：`dotnet test tests/Mew.Host.Tests --no-build` → Failed 5 / Passed 178 / Skipped 0 / Total 183 / Duration 4 s（wall 5.58 s）；5 条失败与基线逐条相同（HostComposition ×2、PluginDllLoader ×1、PluginHostComposition ×2，均缺 `SHELL32.dll`）；比基线多的 2 条通过即新增 2 项窄测（176→178；总 181→183），**无新增失败**。`dotnet test tests/Mew.Launcher.Tests --no-build` → Failed 2 / Passed 102 / Skipped 0 / Total 104 / Duration 390 ms（wall 1.28 s）；2 条失败与基线逐条相同（LauncherModule ×2，缺 `SHELL32.dll`），**无新增失败**。`dotnet build Mew.slnx` → 0 Error / 2 Warning（仅既有 NU1903 restore+build）。交付报告：`.scratch/v0.4.0-mewui-upgrade/report.md`。
 - 只真机可验：见下方清单。
 
 ### Windows 真机走查清单（v0.4.0，硬门槛）

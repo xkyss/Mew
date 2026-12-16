@@ -52,7 +52,8 @@ ADR-000101-01 锁定 MewUI 0.21.1 的锁版机制不变（v0.3.4 时锁 0.21.1�
 - 反射核对表成为下次升级基线；`MewDockShell` 仍是唯一 MewDock 适配文件。
 - 已知视觉差异（非 bug，来自 0.23 默认样式/布局变化）：`ContextMenu`/`ListBox`/`TreeView`/`Calendar` 内边距 4 DIP、`ScrollBar.Thumb` 跟随 CornerRadius、菜单分隔线/勾选外观、焦点框仅键盘导航后显示、MewDock 默认 `DockGlyphButton` 替代 `flat-button` 样式（已通过 MewDockShell 覆盖相关 dock 外观保持工作台无边框设计）。真机走查逐项确认。
 - **Ruova 跨仓兼容风险（★）**：`/home/xkyii/code/Ruova`（`src/Ruova.UI/Ruova.UI.csproj:29-30` 与 `PinShadowProbe`/`UsageProbe`）仍锁 `Aprillz.MewUI 0.22.1`，且 `Ruova.UI` 还 `ProjectReference` 本仓 `Mew.Workbench.csproj`。`PluginDllLoader.IsSharedContractAssembly` 强制 `Mew.Workbench`/`Aprillz.MewUI*` 走宿主 Default（0.23.0）单例，程序集版本 0.22.1.0 与 0.23.0.0 在 .NET Core 按简单名绑定不拦，但 0.23.0 已移除 `ListBox.ItemHeight`/`FixedHeightPresenter`（Ruova `UsageTimelineView.cs:108-116` 在用）→ 现有按 0.22.1 编译的 `Ruova.dll` 在 0.23 扩展主机里打开「用时」页会触发缺失成员/加载失败；重建 Ruova 还会遇到 0.22.1 直接包引用与 Workbench(0.23.0) 传递依赖冲突。本单不动 Ruova，建议下一张跨仓票把 Ruova 与两个探针升到 0.23.0 并迁移 ItemsLayout。
-- 若编译断点出现（预期外）逐条补记于此：（实施后若有则补；当前已按上文三类清零，编译零错误零代码警告）。
+- 实施证据（2026-12-16，WSL 无头）：`dotnet build Mew.slnx` 0 Error / 2 Warning（仅既有 NU1903）；MewDockShell 窄测 Failed 0 / Passed 22 / Total 22 / Duration 144 ms（既有 20 项 + 新增样式/关闭悬浮 2 项）；全量 `Mew.Host.Tests` Failed 5 / Passed 178 / Total 183（基线 5 失败/176 通过 + 新增 2 项通过，失败清单逐条相同）、`Mew.Launcher.Tests` Failed 2 / Passed 102 / Total 104（与基线相同），无新增失败。交付报告见 `.scratch/v0.4.0-mewui-upgrade/report.md`。
+- 若编译断点出现（预期外）逐条补记于此：（无——实际断点即上文 RenderSubtree/MouseEnter/MenuItem.Menu 三类，已全部清零；编译零错误零代码警告）。
 - 本仓库版本迭代为 v0.4.0（`.scratch/v0.4.0-mewui-upgrade/spec.md`），`AppVersion` 随实施提升。
 
 ## Alternatives Rejected
