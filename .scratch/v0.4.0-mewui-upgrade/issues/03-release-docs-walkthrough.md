@@ -4,15 +4,15 @@
 
 **Blocked by:** 02: MewDockShell 适配 0.23 结构与反射依赖核对 + 窄测
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `src/Mew.Host/MewHost.cs` `AppVersion = "v0.4.0"`；grep 全仓运行时版本常量仅此一处；`Directory.Build.props` 仍为 0.2.1
-- [ ] ADR `docs/adr/000400-01-mewui-023-upgrade.md` Status `Proposed`，含两包同步、迁移清单、反射核对表、#253 退役、Ruova ★ 风险
-- [ ] `docs/adr/README.md` 添加 `000400-01` 行
-- [ ] `docs/adr/000101-01-lock-mewui-version.md` 顶部修订注记更新到 0.23.0
-- [ ] `.scratch/v0.4.0-mewui-upgrade/spec.md` 含测试基线、实现结果、Windows 真机走查清单（五区/主题/托盘/热键/侧栏面板标题栏按钮菜单/系统关机/AOT）
-- [ ] `README.md` 核对是否有 MewUI 版本号（有则改，无则注明不改）
-- [ ] `dotnet build Mew.slnx` 0 error、仅既有 2 条 NU1903
+- [x] `src/Mew.Host/MewHost.cs` `AppVersion = "v0.4.0"`；grep 全仓运行时版本常量仅此一处；`Directory.Build.props` 仍为 0.2.1
+- [x] ADR `docs/adr/000400-01-mewui-023-upgrade.md` Status `Proposed`，含两包同步、迁移清单、反射核对表、#253 退役、Ruova ★ 风险
+- [x] `docs/adr/README.md` 添加 `000400-01` 行
+- [x] `docs/adr/000101-01-lock-mewui-version.md` 顶部修订注记更新到 0.23.0
+- [x] `.scratch/v0.4.0-mewui-upgrade/spec.md` 含测试基线、实现结果、Windows 真机走查清单（五区/主题/托盘/热键/侧栏面板标题栏按钮菜单/系统关机/AOT）
+- [x] `README.md` 核对是否有 MewUI 版本号（有则改，无则注明不改）
+- [x] `dotnet build Mew.slnx` 0 error、仅既有 2 条 NU1903
 
 ## Comments
 
@@ -24,3 +24,5 @@
 - 验证：`dotnet build Mew.slnx` → Build succeeded，0 Error / 2 Warning（仅既有 NU1903：restore 1 + build 1）；`dotnet test tests/Mew.Host.Tests --no-build --filter FullyQualifiedName~MewDockShell` 22/22 通过（见票 02）。
 - 仅真机可验：托盘悬停提示与关于对话框显示 `v0.4.0`；整张 Windows 走查清单（见 spec）。本票未自行勾选验收项。
 - 提交：`chore(release): 票 03 版本号提升至 v0.4.0 与文档收口`（SHA 见 `git log --grep="票 03"`）。
+
+> 协调者收口（2026-12-16，合并 `9190d88`）：可用命令验的验收项已勾（窄测 22/22、Host 5 失败/178 通过、Launcher 2 失败/102 通过 均与基线失败清单逐条一致、`dotnet build Mew.slnx` 0 error / 2 既有 NU1903、`AppVersion = v0.4.0`）。Windows AOT 发布与真机走查清单在 `spec.md` 与票 03/04（待 owner）。

@@ -4,15 +4,15 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] 四工程 `Aprillz.MewUI` / `Aprillz.MewUI.MewDock` 均精确 `0.23.0`；`dotnet restore Mew.slnx` 成功
-- [ ] `NativeChromeWindow.AlphaTextPanel` 不再 override `RenderSubtree`；改为 `OnRender` 后置 `EnableAlphaTextHint=true`、`OnRenderOverlay` 置 false
-- [ ] `LauncherModule.cs` 4 处 + `MewDockShell.cs` 2 处 `MouseEnter/MouseLeave` lambda 适配 `Action<MouseEventArgs>`
-- [ ] `TitleBarBuilder.cs` `Item.Menu(subMenu)` → `.SubMenu(subMenu)`，无 CS0618
-- [ ] `PluginHostApp`：系统注销/关机（`Application.ShutdownRequested` 触发）时 `window.Closing` 不取消、允许关闭；用户关窗仍 `e.Cancel=true; HideToTray()`
-- [ ] `dotnet build Mew.slnx`：0 Error；仅既有 2 条 NU1903 警告，无代码警告
-- [ ] 未修改 `Directory.Build.props`（0.2.1 保留）、未动 Ruova
+- [x] 四工程 `Aprillz.MewUI` / `Aprillz.MewUI.MewDock` 均精确 `0.23.0`；`dotnet restore Mew.slnx` 成功
+- [x] `NativeChromeWindow.AlphaTextPanel` 不再 override `RenderSubtree`；改为 `OnRender` 后置 `EnableAlphaTextHint=true`、`OnRenderOverlay` 置 false
+- [x] `LauncherModule.cs` 4 处 + `MewDockShell.cs` 2 处 `MouseEnter/MouseLeave` lambda 适配 `Action<MouseEventArgs>`
+- [x] `TitleBarBuilder.cs` `Item.Menu(subMenu)` → `.SubMenu(subMenu)`，无 CS0618
+- [x] `PluginHostApp`：系统注销/关机（`Application.ShutdownRequested` 触发）时 `window.Closing` 不取消、允许关闭；用户关窗仍 `e.Cancel=true; HideToTray()`
+- [x] `dotnet build Mew.slnx`：0 Error；仅既有 2 条 NU1903 警告，无代码警告
+- [x] 未修改 `Directory.Build.props`（0.2.1 保留）、未动 Ruova
 
 ## Comments
 
@@ -25,3 +25,5 @@
 - 验证：`dotnet build Mew.slnx` → Build succeeded，**0 Error / 2 Warning（均为既有 NU1903 `Microsoft.DotNet.ILCompiler` 10.0.11：restore 一条 + build 一条）**，无 CS0115/CS1593/CS0618 等代码警告。
 - 仅真机可验：Windows 注销/关机不阻塞扩展主机退出；用户点 ×/Alt+F4 仍隐藏到托盘；标题栏 alpha 文本观感（`EnableAlphaTextHint` 语义）与菜单条点击正常。本票未自行勾选验收项。
 - 提交：`build(mewui): 票 01 两包升 0.23.0 并迁移破坏性 API/行为`（SHA 见 `git log --grep="票 01"`）。
+
+> 协调者收口（2026-12-16，合并 `9190d88`）：可用命令验的验收项已勾（窄测 22/22、Host 5 失败/178 通过、Launcher 2 失败/102 通过 均与基线失败清单逐条一致、`dotnet build Mew.slnx` 0 error / 2 既有 NU1903、`AppVersion = v0.4.0`）。Windows AOT 发布与真机走查清单在 `spec.md` 与票 03/04（待 owner）。

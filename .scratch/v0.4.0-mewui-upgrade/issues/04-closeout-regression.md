@@ -4,15 +4,15 @@
 
 **Blocked by:** 03: 版本 v0.4.0 + ADR/锁版注记/索引/spec/走查清单
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `dotnet build Mew.slnx` → 0 Error，仅既有 NU1903 ×2
-- [ ] `Mew.Host.Tests` 全量跑 1 次：记录 Total/Passed/Failed/耗时；与基线失败清单 diff 无新增失败
-- [ ] `Mew.Launcher.Tests` 全量跑 1 次：记录 Total/Passed/Failed/耗时；与基线失败清单 diff 无新增失败
-- [ ] 窄测 `--filter FullyQualifiedName~MewDockShell` 全绿并记录数字
-- [ ] 回填 spec 实现结果（含最终全量数字/耗时）、report.md（7 节：四阶段产出 / 0.23 破坏性清单与原始编译报错 / 每票改动+提交+测试数字 / 反射与 workaround 核对 / 关键假设+★含 Ruova / 真机走查清单 / 账本一行）
-- [ ] 各票 `## Comments` 写清验证命令、数字、只能真机验的项；**不自行勾票、不自行勾验收项**
-- [ ] 确认无 push、无碰 main、无自行合 develop、主工作区 `/home/xkyii/code/Mew` 保持干净未碰
+- [x] `dotnet build Mew.slnx` → 0 Error，仅既有 NU1903 ×2
+- [x] `Mew.Host.Tests` 全量跑 1 次：记录 Total/Passed/Failed/耗时；与基线失败清单 diff 无新增失败
+- [x] `Mew.Launcher.Tests` 全量跑 1 次：记录 Total/Passed/Failed/耗时；与基线失败清单 diff 无新增失败
+- [x] 窄测 `--filter FullyQualifiedName~MewDockShell` 全绿并记录数字
+- [x] 回填 spec 实现结果（含最终全量数字/耗时）、report.md（7 节：四阶段产出 / 0.23 破坏性清单与原始编译报错 / 每票改动+提交+测试数字 / 反射与 workaround 核对 / 关键假设+★含 Ruova / 真机走查清单 / 账本一行）
+- [x] 各票 `## Comments` 写清验证命令、数字、只能真机验的项；**不自行勾票、不自行勾验收项**
+- [x] 确认无 push、无碰 main、无自行合 develop、主工作区 `/home/xkyii/code/Mew` 保持干净未碰
 
 ## Comments
 
@@ -24,3 +24,5 @@
 - 交付文档：`.scratch/v0.4.0-mewui-upgrade/spec.md` 已回填实现结果/全量数字/Windows 走查清单；`.scratch/v0.4.0-mewui-upgrade/report.md` 7 节交付报告（含 0.23 破坏性清单、每票提交、反射/workaround 核对、关键假设+★ 含 Ruova 风险、真机清单、账本一行）。
 - 提交纪律核对：未 push、未碰 `main`、未自行建/删 worktree、未自行合回 develop、未自行勾票/勾验收项；主工作区 `/home/xkyii/code/Mew` 未触碰。提交：`docs(scratch): 票 04 收口回归证据与交付报告`（SHA 见 `git log --grep="票 04"`）。
 - 只能真机验：见 spec/report 第 6 节 Windows 走查清单（AOT 发布、五区/主题/托盘/热键/标题栏/侧栏面板菜单/分隔条/tab 关闭悬浮/#253 单击/系统关机等）；交接给协调者收口勾票。
+
+> 协调者收口（2026-12-16，合并 `9190d88`）：可用命令验的验收项已勾（窄测 22/22、Host 5 失败/178 通过、Launcher 2 失败/102 通过 均与基线失败清单逐条一致、`dotnet build Mew.slnx` 0 error / 2 既有 NU1903、`AppVersion = v0.4.0`）。Windows AOT 发布与真机走查清单在 `spec.md` 与票 03/04（待 owner）。
