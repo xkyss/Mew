@@ -1,6 +1,6 @@
 # MewUI 0.22.1 → 0.23.0:MewDock 结构重写适配 + 破坏性 API/行为迁移
 
-**Status:** Proposed
+**Status:** Accepted
 
 > **一句话定调:0.23.0 的 MewDock 是结构级重写（旧 `Flex*` 类型改名/公开、样式表从 view 移到 `DefaultStyles`、`DockTabButton` 无 `_closeButton` 字段），但公共 `DockingManager` 契约与本仓库所用的反射语义全部可重新对齐；核心/Launcher 只需 3 处 API 迁移 + 1 处 0.23 `Closing` 行为适配。**
 
