@@ -16,4 +16,11 @@
 
 ## Comments
 
-- 待实施后回填：版本改动行号、文档路径、README 核对结论、构建数字；只能真机验项（托盘/关于版本显示、整张走查清单）。
+- 2026-12-16（WSL）：`src/Mew.Host/MewHost.cs:19` `AppVersion` 单行改为 `v0.4.0`（`Directory.Build.props` 仍 `0.2.1` 未动）；全仓 `AppVersion` 仅该常量与其使用处 `:98` 托盘悬停提示，无其他运行时版本常量。
+- 文档：
+  - ADR：`docs/adr/000400-01-mewui-023-upgrade.md`（Status `Proposed`）已落盘（含两包同步、API/行为迁移、MewDock 反射核对表、#253 退役、Considered Options 含留在 0.22.1 / 只升主包 / 只修编译 / 顺带新特性、Ruova ★ 风险）；`docs/adr/README.md` 索引新增 `000400-01` 行；`docs/adr/000101-01-lock-mewui-version.md` 顶部追加「2026-12-16 经 ADR-000400-01 修订为 0.23.0（自 0.22.1）」。
+  - spec：`.scratch/v0.4.0-mewui-upgrade/spec.md` 含测试基线三件套、实现结果（票 01–03）、Windows 真机走查清单；全量数字由票 04 回填。
+  - README：`grep -n "MewUI\\|0\\.22\\|0\\.23" README.md docs/run.md` 确认无 MewUI 版本号说明（只有概览/快速开始/文档链接与插件契约），本票未改 README。
+- 验证：`dotnet build Mew.slnx` → Build succeeded，0 Error / 2 Warning（仅既有 NU1903：restore 1 + build 1）；`dotnet test tests/Mew.Host.Tests --no-build --filter FullyQualifiedName~MewDockShell` 22/22 通过（见票 02）。
+- 仅真机可验：托盘悬停提示与关于对话框显示 `v0.4.0`；整张 Windows 走查清单（见 spec）。本票未自行勾选验收项。
+- 提交：`chore(release): 票 03 版本号提升至 v0.4.0 与文档收口`（SHA 见 `git log --grep="票 03"`）。

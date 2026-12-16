@@ -73,7 +73,14 @@ MewUI 0.23.0（2026-12-13 发布，`Aprillz.MewUI` 与 `Aprillz.MewUI.MewDock` �
 
 - 测试基线（WSL，owner 给定）：`Mew.Host.Tests` 5 失败 / 176 通过，`Mew.Launcher.Tests` 2 失败 / 102 通过；失败均为 Windows 原生依赖（HostComposition ×2、PluginDllLoader ×1、PluginHostComposition ×2、LauncherModule ×2）。
 - 版本号唯一来源 `src/Mew.Host/MewHost.cs:19`，本版 `v0.4.0`；`Directory.Build.props` 0.2.1 不动。
-- 实现结果（票 04 收口回填）：待实施后补。
+- 实现结果（票 03，WSL）：
+  - 包版本：四工程两包均 `0.23.0`；`dotnet restore Mew.slnx` 成功。
+  - API/行为迁移：`NativeChromeWindow.AlphaTextPanel` 改 `OnRender`/`OnRenderOverlay` 包裹 `EnableAlphaTextHint`；`MouseEnter/MouseLeave` 6 处 lambda 加 `_ =>`；`TitleBarBuilder` `.Menu`→`.SubMenu`；`PluginHostApp` 订阅 `ShutdownRequested` 放行系统关机。`dotnet build Mew.slnx` → 0 Error，仅既有 2 条 NU1903（restore+build），零 CS0115/CS1593/CS0618。
+  - MewDockShell 适配：`DisableDockZoneBorders` 在根 `FlexLayoutView` 新建/复用 `StyleSheet`，Define 4 条新类型规则后再赋给根（借 setter `InvalidateDescendantStyles` 重解析）；`DockGroupView`/`DockTabButton`/`DockSplitter` 用 `OverridesDefaultStyle=true` 复刻旧覆盖（Tab 补 `MinHeight=20`），`ExtendedBorderBar` 保留默认样式+无条件 trigger 压 BorderBrush；`DockCaption`/`DockGroupView`/`DockTabButton`/`DockSplitter` 类型名与反射字段全部对到 0.23.0 新结构（`_maximizeButton`/`_buildMenu` 仍在，关闭悬浮改走 `_closePart`/`_ownLayout`）。
+  - 窄测：`dotnet build Mew.slnx && dotnet test tests/Mew.Host.Tests --no-build --filter FullyQualifiedName~MewDockShell` → Failed 0 / Passed 22 / Total 22 / Duration 144 ms（既有 20 项适配后全绿 + 新增 2 项样式/关闭悬浮窄测）。
+  - #253：上游 0.22.0 已修、本仓 `5b6c03f` 已恢复三处 ToolTip；本轮核对三处仍在（`WorkbenchView.cs:396`、`TitleBarBuilder.cs:54`、`PluginHostApp.cs:247`），不再摘除/恢复。
+  - 版本与文档：`src/Mew.Host/MewHost.cs:19` `AppVersion` = `v0.4.0`；ADR-000400-01（Proposed）+ ADR 索引 + ADR-000101-01 修订注记；`Directory.Build.props` 0.2.1 未动；README 无 MewUI 版本号说明未改。
+  - 全量测试与最终交接数字：票 04 收口回填。
 - 只真机可验：见下方清单。
 
 ### Windows 真机走查清单（v0.4.0，硬门槛）
