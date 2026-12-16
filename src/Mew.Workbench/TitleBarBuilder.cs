@@ -61,7 +61,7 @@ public static class TitleBarBuilder
     }
 
     /// <summary>顶层菜单项 + 子菜单（0.20 菜单模型:MenuItem.Text + SubMenu 引用）。</summary>
-    private static MenuItem SubMenu(string text, Menu subMenu) => new MenuItem(text).Menu(subMenu);
+    private static MenuItem SubMenu(string text, Menu subMenu) => new MenuItem(text).SubMenu(subMenu);
 
     /// <summary>查看菜单:显示/隐藏 侧边栏、底部面板、活动栏、状态栏;菜单项文本随当前显隐状态反转。</summary>
     public static Menu BuildViewMenu(Workbench workbench, CommandScope scope) => new Menu()

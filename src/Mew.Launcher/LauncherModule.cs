@@ -674,10 +674,10 @@ public sealed class LauncherModule : IMewToolModule
             edit.IsVisible = hover.IsRaised;
             SetItemHovered(index, hover.IsRaised);
         };
-        main.MouseEnter += () => hover.Enter();
-        main.MouseLeave += () => hover.Leave();
-        edit.MouseEnter += () => hover.Enter();
-        edit.MouseLeave += () => hover.Leave();
+        main.MouseEnter += _ => hover.Enter();
+        main.MouseLeave += _ => hover.Leave();
+        edit.MouseEnter += _ => hover.Enter();
+        edit.MouseLeave += _ => hover.Leave();
 
         return (new Grid().Children(main, edit), main);
     }

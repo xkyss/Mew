@@ -27,3 +27,4 @@
 | [000303-01](000303-01-plugin-admin-merge.md) | 插件管理收敛设置→插件 |
 | [000304-01](000304-01-mewui-021-upgrade.md) | MewUI 0.20.2 → 0.21.1 升级 |
 | [000305-01](000305-pane-caption-menu-trim.md) | 工具标题栏隐藏自动隐藏按钮 + 剪 Options 冗余项 |
+| [000400-01](000400-01-mewui-023-upgrade.md) | MewUI 0.22.1 → 0.23.0 升级（MewDock 重写适配 + 破坏性 API/行为迁移） |

@@ -175,7 +175,7 @@ public sealed class NativeChromeWindow : Window
         // 0.19.1 对窗口模板(chrome)内容的主题重绘存在缺陷:运行时切主题后图标/菜单/标题可能不再重绘,
         // 强制整窗失效并整窗重排(PerformLayout)以触发重渲染。
         // OnThemeChanged 已不再调用 base(避免模板被标记 theme-stale),故 PerformLayout 内的
-        // ApplyTemplate 不会 DetachTemplateInstance,内容树(含 MewDock FlexTabSetView)保持不动;
+        // ApplyTemplate 不会 DetachTemplateInstance,内容树(含 MewDock DockGroupView)保持不动;
         // 全量 measure/arrange 会让各 Control 重解析样式并刷新继承值,使未显式 WithTheme 的默认文本
         // (单选标签、标题栏菜单等)也随主题更新颜色。
         Invalidate();
@@ -310,7 +310,7 @@ public sealed class NativeChromeWindow : Window
     protected override void OnThemeChanged(Theme oldTheme, Theme newTheme)
     {
         // 0.19.1 的 Control.OnThemeChanged 会把窗口模板标记为 theme-stale,下一次布局时 ApplyTemplate()
-        // 会 DetachTemplateInstance() 重建模板根——整个内容树(含宿主 Content 里的 MewDock FlexTabSetView)
+        // 会 DetachTemplateInstance() 重建模板根——整个内容树(含宿主 Content 里的 MewDock DockGroupView)
         // 被摘下,tabset 的 _content 经 ReleaseContent() 置空后不再重新解析,导致已打开的文档内容区
         // (如设置页)在切主题后空白(需切走/切回 tab 才恢复)。故此处不调用 base,模板保持不重建;
         // 子元素各自的 OnThemeChanged 仍会重解析样式;PerformLayout 做全量重排以刷新继承颜色。
@@ -364,17 +364,16 @@ public sealed class NativeChromeWindow : Window
     /// </summary>
     internal sealed class AlphaTextPanel : ContentControl
     {
-        protected override void RenderSubtree(IGraphicsContext context)
+        protected override void OnRender(IGraphicsContext context)
         {
+            base.OnRender(context);
             context.EnableAlphaTextHint = true;
-            try
-            {
-                base.RenderSubtree(context);
-            }
-            finally
-            {
-                context.EnableAlphaTextHint = false;
-            }
+        }
+
+        protected override void OnRenderOverlay(IGraphicsContext context)
+        {
+            context.EnableAlphaTextHint = false;
+            base.OnRenderOverlay(context);
         }
     }
 }

@@ -1,6 +1,7 @@
 using Aprillz.MewUI;
 using Aprillz.MewUI.Controls;
 using Aprillz.MewUI.MewDock;
+using Aprillz.MewUI.MewDock.Controls;
 using Mew.Workbench;
 using System.Reflection;
 using Xunit;
@@ -146,7 +147,7 @@ public class MewDockShellTests
 public class MewDockShellCaptionTrimTests
 {
     private static readonly Type CaptionType = typeof(DockingManager).Assembly
-        .GetType("Aprillz.MewUI.MewDock.Extended.DockCaption", throwOnError: true)!;
+        .GetType("Aprillz.MewUI.MewDock.Controls.DockCaption", throwOnError: true)!;
 
     // ---- 标题栏 pin 按钮隐藏（autoHide / dock 两种） ----
 
@@ -175,7 +176,7 @@ public class MewDockShellCaptionTrimTests
         shell.Tune();
 
         var captions = FindElements(docking, CaptionType);
-        var toolCaptions = captions.Where(c => ParentTypeName(c) == "FlexTabSetView").ToList();
+        var toolCaptions = captions.Where(c => ParentTypeName(c) == "DockGroupView").ToList();
         var borderCaptions = captions.Where(c => ParentTypeName(c) == "ExtendedBorderBar").ToList();
         Assert.NotEmpty(toolCaptions);
         Assert.NotEmpty(borderCaptions);
@@ -248,7 +249,7 @@ public class MewDockShellCaptionTrimTests
         Assert.True(afterFirst > 0);
         Assert.Equal(afterFirst, shell.HiddenCaptionPinButtonCount);
         var toolCaption = FindElements(docking, CaptionType)
-            .First(c => ParentTypeName(c) == "FlexTabSetView");
+            .First(c => ParentTypeName(c) == "DockGroupView");
         var autoHide = CaptionButtons(toolCaption)
             .Where(b => ToolTipText(b) == MewUIDockString.ToolTipAutoHide.Value);
         Assert.All(autoHide, b => Assert.False(b.IsVisible));
@@ -352,7 +353,7 @@ public class MewDockShellCaptionTrimTests
         shell.Tune();
 
         var toolCaptions = FindElements(docking, CaptionType)
-            .Where(c => ParentTypeName(c) == "FlexTabSetView")
+            .Where(c => ParentTypeName(c) == "DockGroupView")
             .ToList();
         var borderCaptions = FindElements(docking, CaptionType)
             .Where(c => ParentTypeName(c) == "ExtendedBorderBar")
@@ -393,10 +394,88 @@ public class MewDockShellCaptionTrimTests
         Assert.True(afterFirst > 0);
         Assert.Equal(afterFirst, shell.ConfiguredCaptionMenuCount);
         var toolCaption = FindElements(docking, CaptionType)
-            .First(c => ParentTypeName(c) == "FlexTabSetView");
+            .First(c => ParentTypeName(c) == "DockGroupView");
         var texts = BuildCaptionMenuTexts(toolCaption);
         Assert.Equal(texts.Distinct().Count(), texts.Count);
         Assert.DoesNotContain(MewUIDockString.MenuAutoHide.Value, texts);
+    }
+
+    // ---- 0.23.0 结构重写后的样式覆盖与关闭按钮接线（票据 02 新增） ----
+
+    [Fact]
+    public void Tune_0_23样式覆盖_新类型控件无边框且分隔条去grip()
+    {
+        MewDockShell.Localize();
+        var docking = new DockingManager();
+        docking.AddToolPane("侧栏", new StackPanel(), DockEdge.Left, "side");
+        docking.AddToolPane("面板", new StackPanel(), DockEdge.Bottom, "panel");
+        docking.AddDocumentPane("文档", new StackPanel(), "doc1");
+        var shell = new MewDockShell(docking);
+        shell.Tune();
+
+        var groupViews = FindElements(docking, typeof(DockGroupView)).Cast<DockGroupView>().ToList();
+        Assert.NotEmpty(groupViews);
+        Assert.All(groupViews, view =>
+        {
+            Assert.Equal(0.0, view.BorderThickness);
+            Assert.Equal(0.0, view.CornerRadius);
+            Assert.Equal(0, view.BorderBrush.A);
+        });
+
+        var tabButtons = FindElements(docking, typeof(DockTabButton)).Cast<DockTabButton>().ToList();
+        Assert.NotEmpty(tabButtons);
+        Assert.All(tabButtons, tab =>
+        {
+            Assert.Equal(0.0, tab.BorderThickness);
+            Assert.Equal(0, tab.BorderBrush.A);
+            Assert.Equal(20.0, tab.MinHeight);
+        });
+
+        var splitters = FindElements(docking, typeof(DockSplitter)).Cast<DockSplitter>().ToList();
+        Assert.NotEmpty(splitters);
+        Assert.All(splitters, splitter => Assert.Equal(0, splitter.BorderBrush.A));
+
+        var borderBarType = typeof(DockingManager).Assembly.GetType(
+            "Aprillz.MewUI.MewDock.Extended.ExtendedBorderBar", throwOnError: true)!;
+        var borderBars = FindElements(docking, borderBarType).Cast<Control>().ToList();
+        Assert.NotEmpty(borderBars);
+        Assert.All(borderBars, bar =>
+        {
+            Assert.Equal(0, bar.BorderBrush.A);
+            Assert.NotEqual(0, bar.Background.A); // 保留默认样式背景（ContainerBackground）
+        });
+    }
+
+    [Fact]
+    public void Tune_0_23文档tab关闭按钮接线_默认glyph隐藏并关闭命中测试()
+    {
+        MewDockShell.Localize();
+        var docking = new DockingManager();
+        docking.AddToolPane("侧栏", new StackPanel(), DockEdge.Left, "side");
+        docking.AddDocumentPane("文档", new StackPanel(), "doc1");
+        var shell = new MewDockShell(docking);
+        shell.Tune();
+
+        var tabs = FindElements(docking, typeof(DockTabButton)).Cast<DockTabButton>().ToList();
+        var docTab = tabs.FirstOrDefault(t => t.IsDocument);
+        Assert.NotNull(docTab);
+        var ownLayout = typeof(DockTabButton)
+            .GetField("_ownLayout", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .GetValue(docTab) as Panel;
+        Assert.NotNull(ownLayout);
+        var closeButton = ownLayout!.Children.OfType<Button>().FirstOrDefault();
+        Assert.NotNull(closeButton);
+        var glyph = Assert.IsAssignableFrom<UIElement>(closeButton!.Content);
+        Assert.False(glyph.IsVisible);
+        Assert.False(closeButton.IsHitTestVisible);
+        Assert.True(shell.ConfiguredTabCloseCount > 0);
+
+        var toolTab = tabs.FirstOrDefault(t => !t.IsDocument);
+        Assert.NotNull(toolTab);
+        var toolOwnLayout = typeof(DockTabButton)
+            .GetField("_ownLayout", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .GetValue(toolTab);
+        Assert.Null(toolOwnLayout);
     }
 
     private static List<string> BuildCaptionMenuTexts(UIElement caption)

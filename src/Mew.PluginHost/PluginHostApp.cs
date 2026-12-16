@@ -143,11 +143,15 @@ internal sealed class PluginHostApp
         window.PreviewKeyDown += OnPluginHostPreviewKeyDown;
         window.Content = workbench.Build();
 
+        var systemShutdown = false;
         window.Closing += e =>
         {
+            // 0.23 起系统注销/关机也走 Closing，且取消会拒绝关机；系统关机请求放行，
+            // 用户关窗仍隐藏到托盘（扩展主机隐藏而非退出，宿主常驻可重新拉起）。
+            if (systemShutdown) return;
             e.Cancel = true;
             window.HideToTray();
-            // 扩展主机隐藏而非退出，宿主常驻可重新拉起（HideToTray:Win32 兜底防托盘重开后关不掉）
+            // HideToTray:Win32 兜底防托盘重开后关不掉
         };
 
         window.Loaded += () =>
@@ -160,6 +164,7 @@ internal sealed class PluginHostApp
             ApplyWindowIcon(window);
             if (Application.Current is { } app)
             {
+                app.ShutdownRequested += _ => systemShutdown = true;
                 app.ThemeModeChanged += PersistThemeMode;
                 app.ThemeModeChanged += SyncThemeRadios;
                 app.ThemeModeChanged += UpdateThemeButton;
