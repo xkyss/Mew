@@ -154,32 +154,54 @@ public sealed class MewDockShell
     private UIElement? TryGetRoot() => _docking.Children.FirstOrDefault() as UIElement;
 
     /// <summary>
-    /// MewDock 内置 DockStyles 给 tabset / 侧边栏 / Tab 按钮画边框(默认 ControlBorder,焦点时 ControlBorder→Accent 75% 混合)。
-    /// 五个工作台区按设计不显示边框:FlexLayoutView 的 StyleSheet 按类型注册 rule 且 GetByType 从后往前匹配——
-    /// 向其中追加覆盖 rule 即可关闭边框。目标控件类型在 MewDock 中是 internal,无法静态引用,故经反射按名解析类型。
-    /// 子树未就绪(尚无带 StyleSheet 的根)时返回 false,守卫不置位、下次 Tune 重试。
+    /// 0.23.0 起 MewDock 把默认样式注册进 DefaultStyles，FlexLayoutView 不再自带 StyleSheet（改为向上取最近祖先的
+    /// 样式表，popout 复制该表）；这里在根视图上确保一个自有 StyleSheet 并按新类型注册覆盖 rule。
+    /// 样式仍集中在本 adapter（按名解析类型），目标控件类型即使已 public 也不在调用方静态引用。
+    /// 五个工作台区按设计不显示边框：DockGroupView/ExtendedBorderBar/DockTabButton/DockSplitter 四条覆盖 rule。
+    /// 子树未就绪（尚无根视图）时返回 false，守卫不置位、下次 Tune 重试。
     /// </summary>
     private bool DisableDockZoneBorders()
     {
-        if (TryGetRoot() is not FrameworkElement { StyleSheet: { } sheet })
+        if (TryGetRoot() is not FrameworkElement root)
         {
             return false;
         }
 
+        var sheet = root.StyleSheet;
+        var reuse = sheet is { IsFrozen: false };
+        if (!reuse)
+        {
+            sheet = new StyleSheet();
+        }
+
         var assembly = typeof(DockingManager).Assembly;
-        OverrideStyle(assembly, sheet, "Aprillz.MewUI.MewDock.Controls.FlexTabSetView", CreateBorderlessTabSetStyle);
-        OverrideStyle(assembly, sheet, "Aprillz.MewUI.MewDock.Extended.ExtendedBorderBar", CreateBorderlessBorderBarStyle);
-        OverrideStyle(assembly, sheet, "Aprillz.MewUI.MewDock.Controls.FlexTabButton", CreateBorderlessTabButtonStyle);
-        OverrideStyle(assembly, sheet, "Aprillz.MewUI.MewDock.Controls.FlexSplitter", CreateThinSplitterStyle);
+        OverrideStyle(assembly, sheet!, "Aprillz.MewUI.MewDock.Controls.DockGroupView", CreateBorderlessTabSetStyle);
+        OverrideStyle(assembly, sheet!, "Aprillz.MewUI.MewDock.Extended.ExtendedBorderBar", CreateBorderlessBorderBarStyle);
+        OverrideStyle(assembly, sheet!, "Aprillz.MewUI.MewDock.Controls.DockTabButton", CreateBorderlessTabButtonStyle);
+        OverrideStyle(assembly, sheet!, "Aprillz.MewUI.MewDock.Controls.DockSplitter", CreateThinSplitterStyle);
+
+        // Define 之后再赋值/重置 StyleSheet：setter 的 InvalidateDescendantStyles 才会带着新规则重解析已有子树；
+        // 若先赋值再 Define，已解析成默认样式的控件不会自动重算（0.23 的 Define 不通知控件）。
+        if (!reuse)
+        {
+            root.StyleSheet = sheet;
+        }
+        else
+        {
+            root.StyleSheet = null;
+            root.StyleSheet = sheet;
+        }
         return true;
     }
 
     /// <summary>
-    /// 拖动分隔条(FlexSplitter)做到最细:常驻 grip 线去掉(平时不可见),悬停/拖动时仅显示
-    /// 细的 accent 高亮;与 SplitterSize=1 配合,避免细尺寸下 grip 线(长度按宽度-8 计算)溢出。
+    /// 拖动分隔条(DockSplitter)做到最细:常驻 grip 线去掉(平时不可见),悬停/拖动时仅显示
+    /// 细的 accent 高亮;与 SplitterSize=3 配合,避免细尺寸下 grip 线(长度按宽度-8 计算)溢出。
+    /// 0.23 默认样式把 grip 画在 BorderBrush 并带 Hot/Pressed trigger，用 OverridesDefaultStyle 完整复刻旧覆盖。
     /// </summary>
     private static Style CreateThinSplitterStyle(Type type) => new(type)
     {
+        OverridesDefaultStyle = true,
         Transitions = [Transition.Create(Control.BackgroundProperty, 200, t => t)],
         Setters =
         [
@@ -202,11 +224,13 @@ public sealed class MewDockShell
     };
 
     /// <summary>
-    /// 编辑器区/侧边栏/底部面板的 tabset:无边框。BorderThickness 置 0 后 FlexTabSetView 的 body
-    /// 只画背景不画边框;圆角一并清零,避免 body 背景与相邻区之间出现缺角。
+    /// 编辑器区/侧边栏/底部面板的 tabset(DockGroupView):无边框。0.23 默认样式有 Active 状态 BorderBrush
+    /// trigger（应用 setter 不再压掉默认 trigger），用 OverridesDefaultStyle 复刻旧覆盖：只画背景不画边框，
+    /// 圆角清零避免 body 背景与相邻区之间出现缺角。
     /// </summary>
     private static Style CreateBorderlessTabSetStyle(Type type) => new(type)
     {
+        OverridesDefaultStyle = true,
         Setters =
         [
             Setter.Create(Control.BackgroundProperty, t => t.Palette.ContainerBackground),
@@ -220,18 +244,31 @@ public sealed class MewDockShell
     /// 自动隐藏边缘条(ExtendedBorderBar)的折叠面板:其边框在 OnRender 里硬编码取
     /// Theme.Metrics.ControlBorderThickness,无法用 BorderThickness 关闭——把 BorderBrush 设为
     /// 透明即可让 DrawBackgroundAndBorder 跳过边框绘制(背景仍按原样填充)。
+    /// 0.23 样式层叠下默认 DockEdgeBar 样式的 Active trigger 仍会写 BorderBrush，故保留默认样式
+    /// （背景 ContainerBackground 由默认提供）并用一条无条件应用 trigger 固定 BorderBrush 透明。
     /// </summary>
     private static Style CreateBorderlessBorderBarStyle(Type type) => new(type)
     {
         Setters = [Setter.Create(Control.BorderBrushProperty, Color.Transparent)],
+        Triggers =
+        [
+            new StateTrigger
+            {
+                Match = VisualStateFlags.None,
+                Setters = [Setter.Create(Control.BorderBrushProperty, Color.Transparent)],
+            },
+        ],
     };
 
     /// <summary>
-    /// Tab 按钮(FlexTabButton):不显示边框。未选中项背景与 tab 栏一致(ContainerBackground),
+    /// Tab 按钮(DockTabButton):不显示边框。未选中项背景与 tab 栏一致(ContainerBackground),
     /// 仅选中项用编辑器区背景(WindowBackground)区分,并与下方编辑内容连成一体。
+    /// 0.23 把旧 FlexTabButton 构造器里的 MinHeight=20 移进了默认样式，这里用 OverridesDefaultStyle
+    /// 复刻旧覆盖时补回；默认样式的 Hot/Pressed/Selected/Active 边框 trigger 一并被覆盖掉。
     /// </summary>
     private static Style CreateBorderlessTabButtonStyle(Type type) => new(type)
     {
+        OverridesDefaultStyle = true,
         Transitions = [Transition.Create(Control.BackgroundProperty, 200, t => t)],
         Setters =
         [
@@ -239,6 +276,7 @@ public sealed class MewDockShell
             Setter.Create(Control.BorderBrushProperty, Color.Transparent),
             Setter.Create(TextElement.ForegroundProperty, t => t.Palette.WindowText),
             Setter.Create(Control.PaddingProperty, new Thickness(8.0, 2.0, 8.0, 2.0)),
+            Setter.Create(FrameworkElement.MinHeightProperty, 20.0),
             Setter.Create(Control.CornerRadiusProperty, t => t.Metrics.ControlCornerRadius),
             Setter.Create(Control.BorderThicknessProperty, 0.0),
         ],
@@ -302,12 +340,13 @@ public sealed class MewDockShell
     private void WireSplitterCursors()
     {
         var assembly = typeof(DockingManager).Assembly;
-        if (assembly.GetType("Aprillz.MewUI.MewDock.Controls.FlexSplitter") is not { } splitterType)
+        if (assembly.GetType("Aprillz.MewUI.MewDock.Controls.DockSplitter") is not { } splitterType)
         {
             return;
         }
 
-        var columnAxisProp = splitterType.GetProperty("IsColumnAxis");
+        // 0.23 DockSplitter.IsColumnAxis 为 internal（init 自身也按同一值设 Cursor，这里重申保持一致）
+        var columnAxisProp = splitterType.GetProperty("IsColumnAxis", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         if (columnAxisProp is null || TryGetRoot() is not { } root)
         {
             return;
@@ -325,14 +364,14 @@ public sealed class MewDockShell
     }
 
     /// <summary>
-    /// 视图层隐藏所有 tabset 的「最大化/恢复」按钮。按钮在 FlexTabSetView 构造时按模型 flag 创建,
+    /// 视图层隐藏所有 tabset 的「最大化/恢复」按钮。按钮在 DockGroupView 构造时按模型 flag 创建,
     /// 而模型在首次布局(AddDocumentPane 路径)时才就绪,flag 时序不可控;直接隐藏视图的
     /// _maximizeButton 字段在所有场景下都可靠。
     /// </summary>
     private void HideMaximizeButtons()
     {
         var assembly = typeof(DockingManager).Assembly;
-        if (assembly.GetType("Aprillz.MewUI.MewDock.Controls.FlexTabSetView") is not { } viewType)
+        if (assembly.GetType("Aprillz.MewUI.MewDock.Controls.DockGroupView") is not { } viewType)
         {
             return;
         }
@@ -368,12 +407,12 @@ public sealed class MewDockShell
     /// <summary>
     /// 标题栏（DockCaption）隐藏 pin 按钮图标：只剩 Options/关闭。ForTool（侧栏/面板/浮动工具窗）的 pin
     /// tooltip 是 ToolTipAutoHide（自动隐藏），ForBorder（自动隐藏展开条）的 pin tooltip 是 ToolTipDock（停靠），
-    /// 两者都算 pin 一并隐藏；停靠能力未删（仍可经自动隐藏边缘条按钮 FlexBorderButton 的右键菜单、
-    /// DockPane.Pin() 等既有入口触发）；不触碰文档 tab（FlexTabButton）与边缘条按钮（FlexBorderButton/ExtendedBorderButton）。
+    /// 两者都算 pin 一并隐藏；停靠能力未删（仍可经自动隐藏边缘条按钮 DockEdgeTabButton 的右键菜单、
+    /// DockPane.Pin() 等既有入口触发）；不触碰文档 tab（DockTabButton）与边缘条按钮（DockEdgeTabButton/ExtendedBorderButton）。
     /// </summary>
     private void HideCaptionPinButtons()
     {
-        var captionType = typeof(DockingManager).Assembly.GetType("Aprillz.MewUI.MewDock.Extended.DockCaption");
+        var captionType = typeof(DockingManager).Assembly.GetType("Aprillz.MewUI.MewDock.Controls.DockCaption");
         if (captionType is null || TryGetRoot() is not { } root)
         {
             return;
@@ -411,7 +450,7 @@ public sealed class MewDockShell
     private void PruneToolCaptionMenus()
     {
         var assembly = typeof(DockingManager).Assembly;
-        var captionType = assembly.GetType("Aprillz.MewUI.MewDock.Extended.DockCaption");
+        var captionType = assembly.GetType("Aprillz.MewUI.MewDock.Controls.DockCaption");
         var buildMenuField = captionType?.GetField("_buildMenu", BindingFlags.NonPublic | BindingFlags.Instance);
         if (captionType is null || buildMenuField is null || TryGetRoot() is not { } root)
         {
@@ -450,20 +489,22 @@ public sealed class MewDockShell
     /// <summary>
     /// 编辑器 tab 的「×」关闭按钮仅鼠标悬浮时显示,且 tab 宽度不随悬浮/按钮显隐变化。
     /// 关闭按钮始终占据布局空间(IsVisible 保持 true),未悬浮时置透明并关闭命中测试;
-    /// 悬浮 tab 时恢复显示。FlexTabButton 与 _closeButton 在 MewDock 中为 internal/private,
-    /// 故经反射遍历停靠区视图树接线;运行时新建 tab 时 Tune 会重新执行,
-    /// 已接线实例用 _configuredTabClose 去重。仅文档 tab 有 _closeButton,工具 tab 自动跳过。
+    /// 悬浮 tab 时恢复显示。0.23 的 DockTabButton 没有 _closeButton 字段:模板路径关在 _closePart,
+    /// 默认路径关闭按钮（DockGlyphButton Kind=TabClose）是私有 _ownLayout(DockPanel) 的第一个 Button,
+    /// 均经反射按新结构取;运行时新建 tab 时 Tune 会重新执行,已接线实例用 _configuredTabClose 去重。
+    /// 仅文档 tab 有关闭按钮,工具 tab(_ownLayout/_closePart 皆 null)自动跳过。
     /// </summary>
     private void ConfigureTabCloseHover()
     {
         var assembly = typeof(DockingManager).Assembly;
-        if (assembly.GetType("Aprillz.MewUI.MewDock.Controls.FlexTabButton") is not { } tabType)
+        if (assembly.GetType("Aprillz.MewUI.MewDock.Controls.DockTabButton") is not { } tabType)
         {
             return;
         }
 
-        var closeField = tabType.GetField("_closeButton", BindingFlags.NonPublic | BindingFlags.Instance);
-        if (closeField is null || TryGetRoot() is not { } root)
+        var ownLayoutField = tabType.GetField("_ownLayout", BindingFlags.NonPublic | BindingFlags.Instance);
+        var closePartField = tabType.GetField("_closePart", BindingFlags.NonPublic | BindingFlags.Instance);
+        if (ownLayoutField is null || TryGetRoot() is not { } root)
         {
             return;
         }
@@ -472,7 +513,7 @@ public sealed class MewDockShell
         {
             if (tabType.IsInstanceOfType(element))
             {
-                WireTabCloseHover(element, closeField);
+                WireTabCloseHover(element, ownLayoutField, closePartField);
             }
         });
     }
@@ -502,14 +543,19 @@ public sealed class MewDockShell
         }
     }
 
-    private void WireTabCloseHover(UIElement tab, FieldInfo closeField)
+    private void WireTabCloseHover(UIElement tab, FieldInfo ownLayoutField, FieldInfo? closePartField)
     {
         if (!_configuredTabClose.Add(tab))
         {
             return;
         }
 
-        if (closeField.GetValue(tab) is not Button closeButton)
+        Button? closeButton = closePartField?.GetValue(tab) as Button;
+        if (closeButton is null && ownLayoutField.GetValue(tab) is Panel ownLayout)
+        {
+            closeButton = ownLayout.Children.OfType<Button>().FirstOrDefault();
+        }
+        if (closeButton is null)
         {
             return;
         }

@@ -17,4 +17,15 @@
 
 ## Comments
 
-- 待实施后回填：各反射点 0.22.1→0.23.0 对照、改动文件:行号、窄测命令与数字（Failed 0 / Passed N / Total N / 耗时）、`dotnet build Mew.slnx` 结果、仅真机可验项（视觉边框/悬浮/菜单/分隔条光标等）。
+- 2026-12-16（WSL）：按 `ilspycmd -p` 还原的 MewDock 0.23.0 结构核对并适配 `src/Mew.Workbench/MewDockShell.cs`：
+  - `DisableDockZoneBorders`（`:156-195`）：新类型名 `DockGroupView`/`ExtendedBorderBar`/`DockTabButton`/`DockSplitter`；0.23 `FlexLayoutView` 无自带 `StyleSheet`，先在本 adapter 新建/复用非冻结 `StyleSheet` 并 Define 4 条规则后再赋给根（setter 的 `InvalidateDescendantStyles` 才会带上新规则重解析已解析成默认样式的子树；先赋值后 Define 不生效）。`DockGroupView`/`DockTabButton`/`DockSplitter` 样式加 `OverridesDefaultStyle = true` 复刻旧覆盖（`DockTabButton` 补旧构造器的 `MinHeight=20`，`:260-299`）；`ExtendedBorderBar` 保留默认样式背景，加无条件 `StateTrigger`（`Match=None`）把 BorderBrush 固定透明以压掉默认 Active trigger（`:243-261`）。
+  - `WireSplitterCursors`（`:338-364`）：`DockSplitter` + `IsColumnAxis` 反射加 `BindingFlags.NonPublic`（0.23 internal；其 init 自身也设同值光标，重申无副作用）。
+  - `HideMaximizeButtons`（`:365-404`）：类型名 `DockGroupView`，`_maximizeButton` 字段仍在（`DockGlyphButton?`），始终隐藏逻辑不变。
+  - `HideCaptionPinButtons` / `PruneToolCaptionMenus`（`:405-452`）：类型名 `Aprillz.MewUI.MewDock.Controls.DockCaption`；按钮仍在 Content `DockPanel` 直接子元素、`_buildMenu` 字段同名同签名 `Action<ContextMenu, CommandScope>`；pin 文案比对与 Options 剪枝（保留浮动/关闭，剪自动隐藏/停靠）不变。`Localize()` 的 `MewUIDockString` 19 成员全部存在。
+  - `ConfigureTabCloseHover`/`WireTabCloseHover`（`:485-555`）：新 `DockTabButton` 无 `_closeButton`；改为先取模板 `_closePart`（默认 null），为空则取私有 `_ownLayout`（`DockPanel?`）内第一个 `Button`（默认路径的 `DockGlyphButton{Kind=TabClose}`）；隐藏 glyph / 切 `IsHitTestVisible` / 鼠标进出恢复逻辑不变，事件 lambda 加 `_ =>`。
+  - 其余触碰：`TryGetModel` 的 `_model` 与 `TabSetEnableMaximize`/`SplitterSize` 仍在模型；`_buildMenu` 幂等计数不变；`TryGetRoot` 为 `DockingManager` 首个 UIElement 子视图（`ExtendedLayoutView : FlexLayoutView : Panel`）。注释里旧类型名同步为 0.23 名称（`NativeChromeWindow.cs:178/313` 两处历史注释顺带更名）。
+- 窄测 `tests/Mew.Host.Tests/MewDockShellTests.cs`：既有 20 项仅改定位（`CaptionType` → `Aprillz.MewUI.MewDock.Controls.DockCaption`，父类型名 `FlexTabSetView` → `DockGroupView`），断言语义不变；新增 2 项：`Tune_0_23样式覆盖_新类型控件无边框且分隔条去grip`（真实无头 DockingManager 断言 `DockGroupView` BorderThickness=0/CornerRadius=0/BorderBrush A=0、`DockTabButton` BorderThickness=0/BorderBrush A=0/MinHeight=20、`DockSplitter` BorderBrush A=0、`ExtendedBorderBar` BorderBrush A=0 且保留背景 A≠0）、`Tune_0_23文档tab关闭按钮接线_默认glyph隐藏并关闭命中测试`（文档 tab `_ownLayout` 内 Button glyph 初始 IsVisible=false、IsHitTestVisible=false、`ConfiguredTabCloseCount > 0`，工具 tab `_ownLayout=null` 不误接）。
+- 验证：`dotnet build Mew.slnx` → Build succeeded，0 Error / 仅既有 NU1903；`dotnet test tests/Mew.Host.Tests --no-build --filter FullyQualifiedName~MewDockShell` → **Failed 0 / Passed 22 / Skipped 0 / Total 22 / Duration 144 ms**（既有 20 项全绿 + 新增 2 项）。
+- #253 核对：issue `closed/completed`（2026-09-28，确认含于 v0.22.0），本仓 `5b6c03f` 已恢复三处 ToolTip（`WorkbenchView.cs:396`、`TitleBarBuilder.cs:54`、`PluginHostApp.cs:247` 当前仍在），源码无摘除注释/无新 workaround；本轮不改 ToolTip。
+- 仅真机可验：边框/背景/细化分隔条实际像素观感、DockCaption Options 菜单点击、文档 tab 悬浮显隐与 tab 宽度、分隔条光标/拖动、最大化按钮不渲染（已由模型 flag+隐藏双保险）；WSL 只能验属性与接线。本票未自行勾选验收项。
+- 提交：`fix(workbench): 票 02 MewDockShell 适配 0.23 结构与反射点`（SHA 见 `git log --grep="票 02"`）。
