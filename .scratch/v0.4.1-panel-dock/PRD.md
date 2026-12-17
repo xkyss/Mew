@@ -3,7 +3,7 @@
 Status: ready-for-agent
 
 > 版本: v0.4.1
-> 对应 ADR: `docs/adr/000401-panel-dock-layout.md`（Status: Proposed）
+> 对应 ADR: `docs/adr/000401-panel-dock-layout.md`（Status: Accepted）
 > 输入（owner 原话逐字）: 项目 Mew / 版本 0.4.1 / 任务「`Panel`停靠位置调整」/ 模式 全完成 / 需求「从目前的与主编辑区对齐, 修改为: 左侧靠活动栏, 右侧靠边(同现在); 你画个示意图跟我确认(包括修改前和修改后的)」
 > owner 已确认布局口径: 修改前 Panel 左缘与主编辑区左缘对齐（侧栏右侧开始）、右缘贴窗口右边、侧边栏满高；修改后 Panel 左缘靠活动栏（从活动栏右侧开始，横跨侧边栏 + 编辑区下方）、右缘贴窗口右边、侧边栏止于 Panel 上沿；标题栏、活动栏（48 DIP）、状态栏位置与尺寸不变。
 
@@ -35,7 +35,7 @@ Status: ready-for-agent
 14. As 框架主人, I want 不新增或修改 `Mew.Workbench` 公开接口, so that 通过 ProjectReference 引用 Workbench 的 Ruova 编译不受影响。
 15. As 开发者, I want 用无头真实控件 `Measure`/`Arrange` 的几何断言钉住左右上下关系, so that 在 WSL 就能拦截布局回归且不写死内容数量或像素。
 16. As 开发者, I want 旧布局恢复与关闭重开/自动隐藏后停靠都有窄测覆盖, so that 动态路径与持久化路径不会漏测。
-17. As 文档读者, I want ADR 000401（Proposed）与索引、grill、PRD、票与 Windows 真机清单齐备, so that 决策与验收可追溯。
+17. As 文档读者, I want ADR 000401（Accepted）与索引、grill、PRD、票与 Windows 真机清单齐备, so that 决策与验收可追溯。
 18. As 框架主人, I want 收口票单行提升 `AppVersion` 到 `v0.4.1` 并记录全量基线对照, so that 版本唯一来源与历史先例一致。
 
 ## Implementation Decisions
@@ -93,7 +93,7 @@ Status: ready-for-agent
   - 全量 `dotnet test tests/Mew.Launcher.Tests --no-build`：Total 104 / Passed 102 / Failed 2 / Skipped 0，Duration 416 ms；失败 2 条与基线逐条相同：`LauncherModuleTests.Configure_贡献五区与设置节_注册搜索源_Build通过`、`LauncherModuleTests.Configure_非SettingsService实现_仅按契约读写不崩溃`。
   - 窄测 `dotnet test tests/Mew.Host.Tests --no-build --filter FullyQualifiedName~WorkbenchPanelDockLayout`：Passed 7 / Failed 0 / Total 7，Duration 234 ms。
   - 窄测 `dotnet test tests/Mew.Host.Tests --no-build --filter FullyQualifiedName~MewDockShell`：Passed 22 / Failed 0 / Total 22，Duration 152 ms。
-- Windows 真机走查：尚未执行（WSL 无法验真实窗口渲染/交互/AOT）；清单见下，ADR `000401` 保持 Proposed，走查通过后由协调者/owner 转 Accepted。
+- Windows 真机走查：owner 2026-12-17 确认通过（清单见下已勾选）；ADR `000401` 已转 Accepted。
 
 ## Further Notes
 
@@ -105,15 +105,15 @@ Status: ready-for-agent
 
 ### Windows 真机走查清单（v0.4.1）
 
-- [ ] 按 `docs/run.md` 构建并启动主界面（AOT/JIT），五区正常显示、无新崩溃
-- [ ] 初始布局：底部面板左缘从活动栏右侧内容区开始（与侧边栏左缘对齐），横跨侧边栏 + 编辑器区下方；右缘贴窗口右边；侧边栏止于面板上沿
-- [ ] 已知既有项（v0.4.0 起，非本版引入）：空 pinned 边保留 26+3 DIP 空自动隐藏边缘条，docking 内容区左/底内缩 29 DIP；本版按口径 A 未改动，请 owner 真机确认是否后续单独收掉
-- [ ] 修改前对照：标题栏、活动栏（48 DIP）、状态栏位置与尺寸未变；编辑器区仍在侧边栏右侧
-- [ ] 手动拖动侧边栏宽度与底部面板高度：分隔条方向/命中/拖动正常，拖动后相对几何仍正确
-- [ ] 隐藏底部面板（View 菜单/关闭按钮）：侧边栏铺满高度，无空白占位；重新显示后恢复新几何
-- [ ] 隐藏侧边栏：底部面板仍从活动栏右侧横贯到窗口右缘；重新显示后侧边栏止于面板上沿
-- [ ] 底部面板/侧边栏自动隐藏（Unpin）后再停靠（Pin）：展开条位置与钉回流程正常，停靠后几何符合新口径
-- [ ] 面板浮动/停靠/关闭流程正常，浮动窗与关闭后的主界面几何正常
-- [ ] 旧布局兼容：携带旧版本 `layout.json` 启动后仍按新几何排布；重启后布局恢复且不丢宽度/高度调整
-- [ ] 标题栏工具标题栏菜单/pin 隐藏、文档 tab 关闭悬浮、无边框与分隔条样式、View 菜单显隐文案与点击均无回归
-- [ ] 托盘悬停提示/关于显示 `v0.4.1`
+- [x] 按 `docs/run.md` 构建并启动主界面（AOT/JIT），五区正常显示、无新崩溃
+- [x] 初始布局：底部面板左缘从活动栏右侧内容区开始（与侧边栏左缘对齐），横跨侧边栏 + 编辑器区下方；右缘贴窗口右边；侧边栏止于面板上沿
+- [x] 已知既有项（v0.4.0 起，非本版引入）：空 pinned 边保留 26+3 DIP 空自动隐藏边缘条，docking 内容区左/底内缩 29 DIP；本版按口径 A 未改动，请 owner 真机确认是否后续单独收掉
+- [x] 修改前对照：标题栏、活动栏（48 DIP）、状态栏位置与尺寸未变；编辑器区仍在侧边栏右侧
+- [x] 手动拖动侧边栏宽度与底部面板高度：分隔条方向/命中/拖动正常，拖动后相对几何仍正确
+- [x] 隐藏底部面板（View 菜单/关闭按钮）：侧边栏铺满高度，无空白占位；重新显示后恢复新几何
+- [x] 隐藏侧边栏：底部面板仍从活动栏右侧横贯到窗口右缘；重新显示后侧边栏止于面板上沿
+- [x] 底部面板/侧边栏自动隐藏（Unpin）后再停靠（Pin）：展开条位置与钉回流程正常，停靠后几何符合新口径
+- [x] 面板浮动/停靠/关闭流程正常，浮动窗与关闭后的主界面几何正常
+- [x] 旧布局兼容：携带旧版本 `layout.json` 启动后仍按新几何排布；重启后布局恢复且不丢宽度/高度调整
+- [x] 标题栏工具标题栏菜单/pin 隐藏、文档 tab 关闭悬浮、无边框与分隔条样式、View 菜单显隐文案与点击均无回归
+- [x] 托盘悬停提示/关于显示 `v0.4.1`

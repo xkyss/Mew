@@ -42,3 +42,4 @@ dotnet test tests/Mew.Host.Tests --no-build --filter FullyQualifiedName~MewDockS
 - 文档：`PRD.md` 已补「实现结果」段、实际测试数字、空边条 29 DIP 既有内缩口径 A 说明与 Windows 真机清单；`docs/adr/000401-panel-dock-layout.md` 追加实现记录（Status 保持 Proposed，真机走查通过后由协调者/owner 转 Accepted）；`docs/adr/README.md` 索引规划已落盘无需改。
 - 仅真机项：Windows AOT/JIT 构建与真实窗口走查（初始布局像素、拖动分隔条、隐藏/显示、Unpin/Pin、浮动、旧布局携带启动、标题栏菜单/pin/关闭悬浮/样式、托盘关于 `v0.4.1`），以及空边缘条是否后续收掉由 owner 决定。
 - 收口交接：未合并回 develop、未 push、未清理 worktree，待协调者收口（review 闸、合并、Orca Items 勾选、worktree 清理）。
+- 2026-12-17：协调者已合并回 develop（`5927c1f`）并清 worktree;owner Windows 真机走查确认通过，ADR `000401` 转 Accepted，PRD 真机清单勾选。

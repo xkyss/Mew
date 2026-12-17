@@ -1,6 +1,6 @@
 # 底部面板停靠位置：Panel 左缘靠活动栏、侧边栏止于 Panel 上沿
 
-**Status:** Proposed
+**Status:** Accepted
 
 > **一句话定调：底部面板（Panel）与左侧边栏（Side Bar）同属 MewDock 的 pinned dock，只需把 Panel 的 dock rank 排到 Side Bar 之外（更靠外先切分），就能让 Panel 横跨活动栏右侧到窗口右缘、而 Side Bar 止于 Panel 上沿；改动收在 `MewDockShell` 的幂等 adapter 内，不动外层 Grid、不改 MewUI/MewDock 包、不改 Workbench 公开 API。**
 
@@ -77,4 +77,4 @@ owner 原话（逐字）：
 
 - 按决策 1/2/3/4/5 落地：`MewDockShell.Tune()` 新增私有 `NormalizeBottomDockOrder()`（反射 `Model.Layouts` / `DockLayout.Edge` / `DockLayout.DockRank`，Left 与 Bottom 同时存在且 `Left.DockRank < Bottom.DockRank` 时交换；否则 no-op；反射成员缺失安全跳过）；未改外层 Grid、`layout.json` 格式、MewUI/MewDock 包版本、`Mew.Workbench` 公开 API 与既有 `Tune()` 调参。提交：票 01 `b215055`、票 02 `07c604f`、票 03 `8dd26fd`。
 - 实测发现（既有行为，非本版引入）：MewDock 0.23 在每个空 pinned 边上保留空 `ExtendedBorderBar`（`DockTabStrip` 26 DIP + splitter 3 DIP = 29 DIP），docking 内容区相对 docking 左缘/状态栏上沿内缩 29 DIP（v0.4.0 已存在）。经协调者 2026-12-17 确认口径 A：测试断言以 docking 内容区左缘（= 侧栏左缘）验收，本版不扩范围去收空边缘条，空边缘条是否后续收掉留 owner 真机决定；本 ADR 决策不放宽，仅记录该既有内缩与验收口径。
-- 测试证据（WSL 无头）：`dotnet build Mew.slnx` 0 Error / 2 既有 NU1903；`WorkbenchPanelDockLayout` 7/7 通过、`MewDockShell` 22/22 通过；全量 `Mew.Host.Tests` Total 191 / Passed 186 / Failed 5（与基线 5 条逐条相同，新增 7 项通过）、`Mew.Launcher.Tests` Total 104 / Passed 102 / Failed 2（与基线相同）。真实窗口像素/分隔条拖动/自动隐藏展开条/浮动/AOT 仍待 Windows 真机走查；Status 保持 Proposed。
+- 测试证据（WSL 无头）：`dotnet build Mew.slnx` 0 Error / 2 既有 NU1903；`WorkbenchPanelDockLayout` 7/7 通过、`MewDockShell` 22/22 通过；全量 `Mew.Host.Tests` Total 191 / Passed 186 / Failed 5（与基线 5 条逐条相同，新增 7 项通过）、`Mew.Launcher.Tests` Total 104 / Passed 102 / Failed 2（与基线相同）。Windows 真机走查 owner 2026-12-17 确认通过；Status 转 Accepted。
