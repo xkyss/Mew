@@ -39,7 +39,8 @@ public sealed class MewDockShell
     /// <summary>
     /// 重申 MewDock 行为调参。幂等契约（ADR-000205）：可安全反复调用——每次 docking.Changed
     /// 或构建完成后调用,重复调用不重复接线、不重复注册样式。覆盖：停靠区边框覆盖样式（仅首次）、
-    /// TabSet 最大化禁用、细分隔条尺寸、最大化按钮视图层隐藏、标题栏 pin 按钮（自动隐藏/停靠）全隐藏、标题栏 Options 菜单剪枝、
+    /// TabSet 最大化禁用、细分隔条尺寸、底部面板 dock 排序归一化（Panel 左缘靠活动栏）、
+    /// 最大化按钮视图层隐藏、标题栏 pin 按钮（自动隐藏/停靠）全隐藏、标题栏 Options 菜单剪枝、
     /// tab 关闭按钮悬浮接线、分隔条光标。
     /// </summary>
     public void Tune()
@@ -51,6 +52,7 @@ public sealed class MewDockShell
         }
         DisableTabSetMaximize();
         ThinDockSplitters();
+        NormalizeBottomDockOrder();
         HideMaximizeButtons();
         HideCaptionPinButtons();
         PruneToolCaptionMenus();
@@ -330,6 +332,86 @@ public sealed class MewDockShell
         model.GetType()
             .GetProperty("SplitterSize")
             ?.SetValue(model, 3.0);
+    }
+
+    /// <summary>
+    /// 底部面板 dock 排序归一化（ADR-000401）：MewDock 的 ReserveDocks 按 DockLayout.DockRank 升序切分，
+    /// 默认 Left 先于 Bottom 会把 Panel 限制在侧栏右侧。这里在 Left 与 Bottom 同时存在且
+    /// Left.DockRank &lt; Bottom.DockRank 时交换两者 rank，使 Bottom 先切走 docking 全宽
+    /// （Panel 左缘 = 活动栏右侧、右缘贴窗口右缘），Left 只占 Panel 上方剩余区域。
+    /// 每次 Tune 幂等重申：已满足不变量（或仅一侧存在）时 no-op；旧 layout.json 恢复、关闭重开、
+    /// 自动隐藏后重新停靠都会在下一次 Tune 归位。反射成员缺失（升级改名等）时安全跳过，不抛异常。
+    /// </summary>
+    private void NormalizeBottomDockOrder()
+    {
+        if (TryGetModel() is not { } model)
+        {
+            return;
+        }
+
+        if (FindProperty(model.GetType(), "Layouts")?.GetValue(model) is not System.Collections.IEnumerable layouts)
+        {
+            return;
+        }
+
+        object? leftDock = null;
+        object? bottomDock = null;
+        foreach (var entry in layouts)
+        {
+            var layout = entry?.GetType().GetProperty("Value")?.GetValue(entry);
+            if (layout is null)
+            {
+                continue;
+            }
+
+            var type = layout.GetType();
+            var edge = FindProperty(type, "Edge")?.GetValue(layout)?.ToString();
+            if (edge == "Left")
+            {
+                leftDock = layout;
+            }
+            else if (edge == "Bottom")
+            {
+                bottomDock = layout;
+            }
+        }
+
+        if (leftDock is null || bottomDock is null)
+        {
+            return;
+        }
+
+        var leftRankProperty = FindProperty(leftDock.GetType(), "DockRank");
+        var bottomRankProperty = FindProperty(bottomDock.GetType(), "DockRank");
+        if (leftRankProperty?.GetValue(leftDock) is not double leftRank
+            || bottomRankProperty?.GetValue(bottomDock) is not double bottomRank)
+        {
+            return;
+        }
+
+        // 不变量：Bottom 排在 Left 之外（rank 更小先切分）；已满足或相等时 no-op。
+        if (leftRank >= bottomRank)
+        {
+            return;
+        }
+
+        leftRankProperty.SetValue(leftDock, bottomRank);
+        bottomRankProperty.SetValue(bottomDock, leftRank);
+    }
+
+    /// <summary>按继承链查找属性（internal 成员声明在非公开基类时，单层 GetProperty 可能取不到）。</summary>
+    private static PropertyInfo? FindProperty(Type type, string name)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            if (current.GetProperty(name, flags) is { } property)
+            {
+                return property;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

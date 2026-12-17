@@ -54,7 +54,8 @@ Status: ready-for-agent
 - **好测试的标准**：只测外部可观察行为——停靠后的相对几何与显隐/恢复后的结果；不测私有字段值、不测归一化内部实现细节、不做像素/截图断言、不写死内容/控件数量。
 - **单一高位接缝**：`tests/Mew.Host.Tests/WorkbenchPanelDockLayoutTests.cs`，使用真实 `Workbench.Build()`（无头先例：`HostCompositionTests`/`WorkbenchConfigurationTests`）或真实无头 `DockingManager`（先例：`MewDockShellTests`），在固定画布（如 1000×700）上调用 public `Measure`/`Arrange` 后读取 `DockGroupView.Bounds`（通过 `DockGroupView.Group.Edge`/`IsDocument` 识别侧栏/面板/编辑器，不依赖内部结构路径）。测试需隔离 `%APPDATA%/Mew/{layout.json,presentation.json}`（沿用既有 `IsolateUserLayoutFiles` 模式），不污染用户布局。
 - **断言口径**：相对不变量而非绝对像素/内容数，例如：
-  - 面板左缘 = docking 左缘 = 活动栏右缘；面板右缘 = docking 右缘；
+  - 面板左缘 = 侧栏左缘 = docking 内容区左缘；面板右缘 = docking 右缘；
+  - 口径说明（2026-12-17 协调者确认选 A）：MewDock 0.23 在每个空 pinned 边上保留空的 `ExtendedBorderBar`（`DockTabStrip` 26 DIP + splitter 3 DIP = 29 DIP），因此 docking 内容区相对 docking/活动栏右缘与状态栏上沿内缩 29 DIP；该内缩 v0.4.0 已存在、非本版引入，本版不扩范围去收空边缘条，断言以 docking 内容区左缘（= 侧栏左缘）为准；
   - 侧边栏与编辑器区底边 ≤ 面板上沿（容许分隔条间隙，符合现有 3 DIP 细线）；
   - 侧边栏左缘 = docking 左缘（不变），编辑器区在侧边栏右侧（不变）；活动栏/状态栏位置与尺寸不变；
   - 重复 `Tune()` 后几何稳定；旧 `layout.json` 恢复后仍满足上述关系；关闭再打开面板/侧栏、自动隐藏后 `Pin` 回停靠后仍满足上述关系。
@@ -91,7 +92,8 @@ Status: ready-for-agent
 ### Windows 真机走查清单（v0.4.1）
 
 - [ ] 按 `docs/run.md` 构建并启动主界面（AOT/JIT），五区正常显示、无新崩溃
-- [ ] 初始布局：底部面板左缘从活动栏右侧开始，横跨侧边栏 + 编辑器区下方；右缘贴窗口右边；侧边栏止于面板上沿
+- [ ] 初始布局：底部面板左缘从活动栏右侧内容区开始（与侧边栏左缘对齐），横跨侧边栏 + 编辑器区下方；右缘贴窗口右边；侧边栏止于面板上沿
+- [ ] 已知既有项（v0.4.0 起，非本版引入）：空 pinned 边保留 26+3 DIP 空自动隐藏边缘条，docking 内容区左/底内缩 29 DIP；本版按口径 A 未改动，请 owner 真机确认是否后续单独收掉
 - [ ] 修改前对照：标题栏、活动栏（48 DIP）、状态栏位置与尺寸未变；编辑器区仍在侧边栏右侧
 - [ ] 手动拖动侧边栏宽度与底部面板高度：分隔条方向/命中/拖动正常，拖动后相对几何仍正确
 - [ ] 隐藏底部面板（View 菜单/关闭按钮）：侧边栏铺满高度，无空白占位；重新显示后恢复新几何

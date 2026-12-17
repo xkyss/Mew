@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **验证命令:**
 ```sh
@@ -21,11 +21,17 @@ dotnet test tests/Mew.Host.Tests --no-build --filter FullyQualifiedName~MewDockS
 - 公开 API 无变化，Ruova 编译不受影响（共享 Workbench 布局行为继承新口径）。
 - 需在 Windows 真机验的项见 `PRD.md` 走查清单；本票 WSL 只验证编译与无头几何断言。
 
-- [ ] `MewDockShell.Tune()` 链上的归一化满足不变量 `Bottom.DockRank < Left.DockRank`（仅两 dock 都存在时；反射缺失安全跳过不抛异常）
-- [ ] 默认构建几何：面板左缘 = docking 左缘 = 活动栏右缘、右缘 = docking 右缘；侧栏/编辑器底边 ≤ 面板上沿；活动栏/状态栏/编辑器相对位置不变
-- [ ] 连续两次 `Tune()` 几何稳定且不抛异常
-- [ ] `dotnet build Mew.slnx` 0 Error / 无新增警告
-- [ ] 新增 `WorkbenchPanelDockLayout` 窄测 Failed 0；既有 `MewDockShell` 窄测 Failed 0
-- [ ] 未改 `WorkbenchView` 外层 Grid、未改包版本、未新增/修改公开 API、未改 `Directory.Build.props`
+- [x] `MewDockShell.Tune()` 链上的归一化满足不变量 `Bottom.DockRank < Left.DockRank`（仅两 dock 都存在时；反射缺失安全跳过不抛异常）
+- [x] 默认构建几何：面板左缘 = 侧栏左缘 = docking 内容区左缘（空边缘条 29 DIP 既有内缩按口径 A 保留）、右缘 = docking 右缘；侧栏/编辑器底边 ≤ 面板上沿；活动栏/状态栏/编辑器相对位置不变
+- [x] 连续两次 `Tune()` 几何稳定且不抛异常
+- [x] `dotnet build Mew.slnx` 0 Error / 无新增警告
+- [x] 新增 `WorkbenchPanelDockLayout` 窄测 Failed 0；既有 `MewDockShell` 窄测 Failed 0
+- [x] 未改 `WorkbenchView` 外层 Grid、未改包版本、未新增/修改公开 API、未改 `Directory.Build.props`
 
 ## Comments
+
+## Comments
+
+- 2026-12-17：实现完成。`MewDockShell.Tune()` 新增私有 `NormalizeBottomDockOrder()`（反射 `Model.Layouts`/`DockLayout.Edge`/`DockRank`，Left 与 Bottom 同时存在且 Left.DockRank < Bottom.DockRank 时交换，已满足或单侧存在时 no-op；反射成员缺失安全跳过）；新增 `tests/Mew.Host.Tests/WorkbenchPanelDockLayoutTests.cs`（真实 `Workbench.Build()` + 无头 Measure/Arrange，`%APPDATA%/Mew/{layout.json,presentation.json}` 隔离）。
+- 验证：`dotnet build Mew.slnx` 0 Error / 2 既有 NU1903；`WorkbenchPanelDockLayout` Passed 2 / Failed 0；`MewDockShell` Passed 22 / Failed 0。
+- 口径：实测 docking 内容区因既有空 `ExtendedBorderBar`（26+3 DIP）左/底内缩 29 DIP（v0.4.0 起存在），协调者确认选 A：断言按内容区左缘（= 侧栏左缘），本版不收空边缘条，已写入 PRD 验收口径与真机清单；空边条是否收掉留 owner 后续决定。
