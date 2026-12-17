@@ -16,7 +16,7 @@ namespace Mew.Host;
 /// </summary>
 internal sealed class MewHost
 {
-    private const string AppVersion = "v0.4.0";
+    private const string AppVersion = "v0.4.1";
     private const string OverlayHotkeyLabel = "浮层呼出键";
 
     private HostMessageWindow? _msgWindow;
