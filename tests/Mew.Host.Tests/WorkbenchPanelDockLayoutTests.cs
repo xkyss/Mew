@@ -120,6 +120,144 @@ public class WorkbenchPanelDockLayoutTests
         FindActivityBar(root, docking).Bounds,
         FindStatusBar(root, docking).Bounds);
 
+    [Fact]
+    public void 旧布局文件_启动后几何符合新口径_触发写盘重载后仍符合()
+    {
+        using var _ = IsolateUserLayoutFiles();
+        var legacyLayout = CreateLegacyLayoutJson();
+        WriteLayoutFile(legacyLayout);
+
+        var (_, root, docking) = BuildWorkbench();
+        Layout(root);
+        AssertPanelDockLayout(MeasureGeometry(root, docking));
+
+        // 触发一次布局 Changed 让新顺序写盘，再用同一份 layout.json 重建，几何仍为新口径
+        var (workbench, _, _) = BuildWorkbench();
+        workbench.TogglePanel();
+        workbench.TogglePanel();
+        Layout(root);
+        var savedLayout = ReadLayoutFile();
+        WriteLayoutFile(savedLayout);
+
+        var (_, rebuiltRoot, rebuiltDocking) = BuildWorkbench();
+        Layout(rebuiltRoot);
+        AssertPanelDockLayout(MeasureGeometry(rebuiltRoot, rebuiltDocking));
+    }
+
+    [Fact]
+    public void 关闭再显示底部面板_侧栏自然铺满_恢复后几何符合新口径()
+    {
+        using var _ = IsolateUserLayoutFiles();
+        var (workbench, root, docking) = BuildWorkbench();
+        Layout(root);
+        var baseline = MeasureGeometry(root, docking);
+
+        workbench.TogglePanel();
+        Layout(root);
+
+        Assert.Null(FindGroupOrNull(root, DockEdge.Bottom));
+        var sideBar = FindGroup(root, DockEdge.Left).Bounds;
+        var editor = FindEditorGroup(root).Bounds;
+        Assert.True(sideBar.Bottom > baseline.Panel.Top + Tolerance,
+            $"面板隐藏后侧栏底边({sideBar.Bottom})应铺满到原面板上沿({baseline.Panel.Top})之下。");
+        AssertClose(sideBar.Bottom, editor.Bottom);
+
+        workbench.TogglePanel();
+        Layout(root);
+        AssertPanelDockLayout(MeasureGeometry(root, docking));
+    }
+
+    [Fact]
+    public void 关闭再显示侧边栏_面板仍从内容区左缘横贯_恢复后几何符合新口径()
+    {
+        using var _ = IsolateUserLayoutFiles();
+        var (workbench, root, docking) = BuildWorkbench();
+        Layout(root);
+        var baseline = MeasureGeometry(root, docking);
+
+        workbench.ToggleSideBar();
+        Layout(root);
+
+        Assert.Null(FindGroupOrNull(root, DockEdge.Left));
+        var panel = FindGroup(root, DockEdge.Bottom).Bounds;
+        var editor = FindEditorGroup(root).Bounds;
+        AssertClose(baseline.Panel.X, panel.X);
+        AssertClose(docking.Bounds.Right, panel.Right);
+        Assert.True(editor.X < baseline.Editor.X - Tolerance,
+            $"侧边栏隐藏后编辑器左缘({editor.X})应左移到原侧栏位置({baseline.Editor.X})之前。");
+
+        workbench.ToggleSideBar();
+        Layout(root);
+        AssertPanelDockLayout(MeasureGeometry(root, docking));
+    }
+
+    [Fact]
+    public void 侧边栏自动隐藏后Pin回停靠_几何仍符合新口径()
+    {
+        using var _ = IsolateUserLayoutFiles();
+        var (_, root, docking) = BuildWorkbench();
+        Layout(root);
+        var baseline = MeasureGeometry(root, docking);
+        var sidePane = docking.Panes.Single(pane => pane.Component == "launch");
+
+        sidePane.Unpin();
+        Layout(root);
+        Assert.Null(FindGroupOrNull(root, DockEdge.Left));
+        var panelWhileUnpinned = FindGroup(root, DockEdge.Bottom).Bounds;
+        AssertClose(baseline.Panel.X, panelWhileUnpinned.X);
+        AssertClose(docking.Bounds.Right, panelWhileUnpinned.Right);
+
+        sidePane.Pin();
+        Layout(root);
+        AssertPanelDockLayout(MeasureGeometry(root, docking));
+    }
+
+    [Fact]
+    public void 面板自动隐藏后Pin回停靠_几何仍符合新口径()
+    {
+        using var _ = IsolateUserLayoutFiles();
+        var (_, root, docking) = BuildWorkbench();
+        Layout(root);
+        var baseline = MeasureGeometry(root, docking);
+        var panelPane = docking.Panes.Single(pane => pane.Component == "output");
+
+        panelPane.Unpin();
+        Layout(root);
+        Assert.Null(FindGroupOrNull(root, DockEdge.Bottom));
+        var sideBarWhileUnpinned = FindGroup(root, DockEdge.Left).Bounds;
+        var editorWhileUnpinned = FindEditorGroup(root).Bounds;
+        Assert.True(sideBarWhileUnpinned.Bottom > baseline.Panel.Top + Tolerance,
+            $"面板自动隐藏后侧栏底边({sideBarWhileUnpinned.Bottom})应铺满到原面板上沿({baseline.Panel.Top})之下。");
+        AssertClose(sideBarWhileUnpinned.Bottom, editorWhileUnpinned.Bottom);
+
+        panelPane.Pin();
+        Layout(root);
+        AssertPanelDockLayout(MeasureGeometry(root, docking));
+    }
+
+    private static string CreateLegacyLayoutJson()
+    {
+        // 等价旧版本的停靠顺序：先 Left（rank 0）、后 Bottom（rank 1），且不经过 MewDockShell.Tune。
+        var legacy = new DockingManager();
+        legacy.AddToolPane("启动", new StackPanel(), DockEdge.Left, "launch");
+        legacy.AddDocumentPane("启动项", new StackPanel(), "items");
+        legacy.AddToolPane("输出", new StackPanel(), DockEdge.Bottom, "output");
+        return legacy.SaveLayout();
+    }
+
+    private static void WriteLayoutFile(string json)
+    {
+        var appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Mew");
+        Directory.CreateDirectory(appData);
+        File.WriteAllText(Path.Combine(appData, "layout.json"), json);
+    }
+
+    private static string ReadLayoutFile()
+    {
+        var appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Mew");
+        return File.ReadAllText(Path.Combine(appData, "layout.json"));
+    }
+
     private static (WorkbenchType workbench, UIElement root, DockingManager docking) BuildWorkbench()
     {
         var workbench = new WorkbenchType()
@@ -179,6 +317,11 @@ public class WorkbenchPanelDockLayoutTests
             .FirstOrDefault(view => !view.IsDocument && view.Group.Edge == edge);
         return group ?? throw new InvalidOperationException($"未找到停靠边缘为 {edge} 的工具组视图。");
     }
+
+    private static DockGroupView? FindGroupOrNull(UIElement root, DockEdge edge) =>
+        FindAllByType(root, typeof(DockGroupView))
+            .Cast<DockGroupView>()
+            .FirstOrDefault(view => !view.IsDocument && view.Group.Edge == edge);
 
     private static DockGroupView FindEditorGroup(UIElement root)
     {

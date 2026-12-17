@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: 底部面板停靠排序（Panel 左缘靠活动栏、侧边栏止于 Panel 上沿）
 
-**Status:** ready-for-agent
+**Status:** done
 
 **验证命令:**
 ```sh
@@ -21,12 +21,18 @@ dotnet test tests/Mew.Host.Tests --no-build --filter FullyQualifiedName~MewDockS
 - 公开 API 无变化，Ruova 编译不受影响。
 - 需在 Windows 真机验的项见 `PRD.md` 走查清单。
 
-- [ ] 旧顺序 `layout.json` 启动后几何立即符合新口径（面板左缘 = 活动栏右缘、右缘贴边、侧栏止于面板上沿）
-- [ ] 关闭再显示底部面板、关闭再显示侧边栏后几何仍符合新口径，且无异常/抛错
-- [ ] 面板/侧边栏自动隐藏后 `Pin()` 回停靠几何仍符合新口径
-- [ ] 仅一侧存在时自然铺满（无空白占位、无异常）
-- [ ] 写盘后重新加载仍符合新口径
-- [ ] 新增/扩展的 `WorkbenchPanelDockLayout` 窄测 Failed 0；既有 `MewDockShell` 窄测 Failed 0；`dotnet build Mew.slnx` 0 Error / 无新增警告
-- [ ] 未改 `layout.json` 格式/`WorkbenchView` 协调逻辑/公开 API/包版本
+- [x] 旧顺序 `layout.json` 启动后几何立即符合新口径（面板左缘 = 侧栏左缘 = docking 内容区左缘（既有空边条 29 DIP 内缩按口径 A 保留）、右缘贴边、侧栏止于面板上沿）
+- [x] 关闭再显示底部面板、关闭再显示侧边栏后几何仍符合新口径，且无异常/抛错
+- [x] 面板/侧边栏自动隐藏后 `Pin()` 回停靠几何仍符合新口径
+- [x] 仅一侧存在时自然铺满（无空白占位、无异常）
+- [x] 写盘后重新加载仍符合新口径
+- [x] 新增/扩展的 `WorkbenchPanelDockLayout` 窄测 Failed 0；既有 `MewDockShell` 窄测 Failed 0；`dotnet build Mew.slnx` 0 Error / 无新增警告
+- [x] 未改 `layout.json` 格式/`WorkbenchView` 协调逻辑/公开 API/包版本
 
 ## Comments
+
+## Comments
+
+- 2026-12-17：票 01 的 `MewDockShell.NormalizeBottomDockOrder()` 已覆盖本票全部动态/持久化路径，无需再改生产代码；`tests/Mew.Host.Tests/WorkbenchPanelDockLayoutTests.cs` 扩展 5 项几何回归：旧顺序 `layout.json`（由未 Tune 的真实 `DockingManager` SaveLayout 生成 Left rank 0 / Bottom rank 1）启动即新口径 + 写盘重建仍新口径、关闭再显示底部面板（侧栏自然铺满）、关闭再显示侧边栏（面板仍从内容区左缘横贯）、侧边栏/面板自动隐藏后 `Pin()` 归位。
+- 验证：`dotnet build Mew.slnx` 0 Error / 2 既有 NU1903；`WorkbenchPanelDockLayout` Passed 7 / Failed 0；`MewDockShell` Passed 22 / Failed 0；`Mew.Launcher.Tests` WorkbenchConfiguration 窄测 Passed 12 / Failed 0。
+- 仅真机项：真实窗口像素与交互（拖动分隔条、边缘条展开/钉回、浮动）见 PRD Windows 真机走查清单；WSL 无头已验证相对几何与状态路径。
