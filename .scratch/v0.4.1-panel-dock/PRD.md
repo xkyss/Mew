@@ -57,7 +57,7 @@ Status: ready-for-agent
   - 面板左缘 = 侧栏左缘 = docking 内容区左缘；面板右缘 = docking 右缘；
   - 口径说明（2026-12-17 协调者确认选 A）：MewDock 0.23 在每个空 pinned 边上保留空的 `ExtendedBorderBar`（`DockTabStrip` 26 DIP + splitter 3 DIP = 29 DIP），因此 docking 内容区相对 docking/活动栏右缘与状态栏上沿内缩 29 DIP；该内缩 v0.4.0 已存在、非本版引入，本版不扩范围去收空边缘条，断言以 docking 内容区左缘（= 侧栏左缘）为准；
   - 侧边栏与编辑器区底边 ≤ 面板上沿（容许分隔条间隙，符合现有 3 DIP 细线）；
-  - 侧边栏左缘 = docking 左缘（不变），编辑器区在侧边栏右侧（不变）；活动栏/状态栏位置与尺寸不变；
+  - 侧边栏左缘 = docking 内容区左缘（不变），编辑器区在侧边栏右侧（不变）；活动栏/状态栏位置与尺寸不变；
   - 重复 `Tune()` 后几何稳定；旧 `layout.json` 恢复后仍满足上述关系；关闭再打开面板/侧栏、自动隐藏后 `Pin` 回停靠后仍满足上述关系。
 - **既有回归窄测**：`MewDockShell` 既有窄测全部保持绿（覆盖标题栏按钮/菜单/样式/关闭悬浮/分隔条/Tune 幂等）。
 - **测试基线三件套（WSL，本工作区规划时实测）**：
@@ -81,9 +81,23 @@ Status: ready-for-agent
 - 不改 `Directory.Build.props` 的 `<Version>0.2.1</Version>`；不改旧版本归档 `.scratch`/ADR（只新增本版文件与索引行）。
 - 不 push、不碰 `main`、不自行建/删 worktree、不自行合回 develop、不自行勾票。
 
+## 实现结果
+
+- 版本：`v0.4.1`（`src/Mew.Host/MewHost.cs:19` `AppVersion` 单行 `v0.4.0` → `v0.4.1`，`Directory.Build.props` 的 0.2.1 未动）。
+- 提交：票 01 `b215055`（`MewDockShell` 幂等排序归一 + 无头几何窄测）、票 02 `07c604f`（旧布局/动态显隐/自动隐藏 Pin 几何回归）、票 03 `8dd26fd`（版本号提升）与本收口文档提交。
+- 实现：`MewDockShell.Tune()` 链新增私有 `NormalizeBottomDockOrder()`，经既有 `TryGetModel()` 反射 `Model.Layouts` / `DockLayout.Edge` / `DockLayout.DockRank`；Left 与 Bottom 同时存在且 `Left.DockRank < Bottom.DockRank` 时交换两者 rank，已满足或单侧存在时 no-op，反射成员缺失安全跳过。未改 `WorkbenchView` 外层 Grid、`layout.json` 格式、MewUI/MewDock 包版本、`Directory.Build.props`、`Mew.Workbench` 公开 API 及 `Tune()` 既有全部调参。反射触点新增 `Model.Layouts` / `DockLayout.Edge` / `DockLayout.DockRank`，已纳入 MewDockShell 升级核对范围（ADR-000205）。
+- 既有项/口径偏差：MewDock 0.23 在每个空 pinned 边上保留空的 `ExtendedBorderBar`（`DockTabStrip` 26 DIP + splitter 3 DIP = 29 DIP），docking 内容区左/底各内缩 29 DIP（v0.4.0 起存在，非本版引入）。2026-12-17 协调者确认选口径 A：Panel 左缘 = 侧栏左缘 = docking 内容区左缘验收，本版不扩范围去收空边缘条，是否后续收掉留 owner 真机确认（见下清单）。
+- 测试（WSL 无头，2026-12-17，分支已包含 `develop` 且无冲突，无需 `git merge`）：
+  - `dotnet build Mew.slnx`：Build succeeded，0 Error / 2 Warning（仅既有 2 条 NU1903 `Microsoft.DotNet.ILCompiler 10.0.11`），约 1.4 s。
+  - 全量 `dotnet test tests/Mew.Host.Tests --no-build`：Total 191 / Passed 186 / Failed 5 / Skipped 0，Duration 4 s；较基线 Total 184 增加本版新增 7 项且全部通过；失败 5 条与基线逐条相同（均为 WSL 缺 Windows 原生依赖）：`PluginHostCompositionTests.PluginHost_真实Launcher_Build成功_五区含贡献`、`PluginHostCompositionTests.PluginHost_未Build前_可重复注册模块`、`HostCompositionTests.Configure_真实Launcher加假模块_Build成功_五区含各模块贡献`、`HostCompositionTests.组装_跨模块停靠ID冲突_Build拒绝`、`PluginDllLoaderTests.Load_真实Launcher_作为T2加载成功`。
+  - 全量 `dotnet test tests/Mew.Launcher.Tests --no-build`：Total 104 / Passed 102 / Failed 2 / Skipped 0，Duration 416 ms；失败 2 条与基线逐条相同：`LauncherModuleTests.Configure_贡献五区与设置节_注册搜索源_Build通过`、`LauncherModuleTests.Configure_非SettingsService实现_仅按契约读写不崩溃`。
+  - 窄测 `dotnet test tests/Mew.Host.Tests --no-build --filter FullyQualifiedName~WorkbenchPanelDockLayout`：Passed 7 / Failed 0 / Total 7，Duration 234 ms。
+  - 窄测 `dotnet test tests/Mew.Host.Tests --no-build --filter FullyQualifiedName~MewDockShell`：Passed 22 / Failed 0 / Total 22，Duration 152 ms。
+- Windows 真机走查：尚未执行（WSL 无法验真实窗口渲染/交互/AOT）；清单见下，ADR `000401` 保持 Proposed，走查通过后由协调者/owner 转 Accepted。
+
 ## Further Notes
 
-- 版本号唯一来源 `src/Mew.Host/MewHost.cs:19`（当前 `v0.4.0`），收口票提升为 `v0.4.1`；`Directory.Build.props` 的 0.2.1 不动。
+- 版本号唯一来源 `src/Mew.Host/MewHost.cs:19`（规划时 `v0.4.0`，收口已提升为 `v0.4.1`）；`Directory.Build.props` 的 0.2.1 不动。
 - 规划文档命名：本 PRD 主文件为 `.scratch/v0.4.1-panel-dock/PRD.md`（按 dev-plan/任务约定），同目录 `spec.md` 为一行指针以兼容仓库 issue-tracker 的 `spec.md` 约定。
 - ADR 决策要点与替代方案见 `docs/adr/000401-panel-dock-layout.md`；采访过程、现有事实证据、★ 项与默认假设见 `grill.md`。
 - 实现票完成后回填本文件「实现结果」与测试实际数字；Windows 真机走查清单如下，走查通过后由协调者/owner 将 ADR 状态转 Accepted。
