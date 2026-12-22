@@ -40,7 +40,8 @@ public sealed class MewDockShell
     /// 重申 MewDock 行为调参。幂等契约（ADR-000205）：可安全反复调用——每次 docking.Changed
     /// 或构建完成后调用,重复调用不重复接线、不重复注册样式。覆盖：停靠区边框覆盖样式（仅首次）、
     /// TabSet 最大化禁用、细分隔条尺寸、底部面板 dock 排序归一化（Panel 左缘靠活动栏）、
-    /// 最大化按钮视图层隐藏、标题栏 pin 按钮（自动隐藏/停靠）全隐藏、标题栏 Options 菜单剪枝、
+    /// 最大化按钮视图层隐藏、标题栏 pin 按钮（自动隐藏/停靠）全隐藏、
+    /// 侧边栏标题栏关闭按钮隐藏、标题栏 Options 菜单剪枝、
     /// tab 关闭按钮悬浮接线、分隔条光标。
     /// </summary>
     public void Tune()
@@ -55,6 +56,7 @@ public sealed class MewDockShell
         NormalizeBottomDockOrder();
         HideMaximizeButtons();
         HideCaptionPinButtons();
+        HideSideBarCaptionCloseButton();
         PruneToolCaptionMenus();
         ConfigureTabCloseHover();
         WireSplitterCursors();
@@ -523,6 +525,70 @@ public sealed class MewDockShell
 
     private static string? ToolTipText(FrameworkElement element)
         => element.ToolTip is TextBlock textBlock ? textBlock.Text : null;
+
+    /// <summary>
+    /// 侧边栏（左停靠组 / 左自动隐藏展开条）标题栏隐藏关闭按钮：侧边栏显隐统一由活动栏与「视图」菜单管，
+    /// 标题栏 × 是误触入口（点一下打散活动栏上下文）。底部面板、浮动工具窗与文档 tab 保留 ×。
+    /// 停靠边按 caption 的父视图判定：停靠工具组读 DockGroupView 的 TabSetNode 经 DockingManager.EdgeOfGroup，
+    /// 自动隐藏展开条读 DockEdgeBar.Edge（公开 DockEdge）。不碰菜单与模型能力（Options/分组菜单的「关闭」仍可用）。
+    /// </summary>
+    private void HideSideBarCaptionCloseButton()
+    {
+        var captionType = typeof(DockingManager).Assembly.GetType("Aprillz.MewUI.MewDock.Controls.DockCaption");
+        var groupViewType = typeof(DockingManager).Assembly.GetType("Aprillz.MewUI.MewDock.Controls.DockGroupView");
+        var tabSetField = groupViewType?.GetField("_tabSet", BindingFlags.NonPublic | BindingFlags.Instance);
+        var edgeOfGroup = typeof(DockingManager).GetMethod("EdgeOfGroup", BindingFlags.NonPublic | BindingFlags.Static);
+        if (captionType is null || groupViewType is null || tabSetField is null || edgeOfGroup is null || TryGetRoot() is not { } root)
+        {
+            return;
+        }
+
+        VisitDockElements(root, element =>
+        {
+            if (!captionType.IsInstanceOfType(element) || element is not ContentControl { Content: Panel panel })
+            {
+                return;
+            }
+
+            if (!IsLeftEdgeCaption((UIElement)element, groupViewType, tabSetField, edgeOfGroup))
+            {
+                return;
+            }
+
+            foreach (var button in panel.Children.OfType<Button>())
+            {
+                if (ToolTipText(button) == MewUIDockString.ToolTipClose.Value && button.IsVisible)
+                {
+                    button.IsVisible = false;
+                }
+            }
+        });
+    }
+
+    /// <summary>caption 所属停靠区是否在左边（侧边栏）；判不了边（浮动窗、未就绪）一律返回 false。</summary>
+    private static bool IsLeftEdgeCaption(UIElement caption, Type groupViewType, FieldInfo tabSetField, MethodInfo edgeOfGroup)
+    {
+        var parent = caption.Parent;
+        if (parent is null)
+        {
+            return false;
+        }
+
+        // 停靠工具组：DockGroupView 持有 TabSetNode，停靠边取模型布局
+        if (groupViewType.IsInstanceOfType(parent))
+        {
+            return tabSetField.GetValue(parent) is { } tabSet
+                && Equals(edgeOfGroup.Invoke(null, [tabSet]), DockEdge.Left);
+        }
+
+        // 自动隐藏展开条（DockEdgeBar 子类，含 ExtendedBorderBar）：公开的 Edge 属性直接给出停靠边
+        if (parent.GetType().GetProperty("Edge")?.GetValue(parent) is DockEdge edge)
+        {
+            return edge == DockEdge.Left;
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// 标题栏（DockCaption）的 Options 菜单在 MewDock 内由私有委托动态构建，不经过 DockingManager

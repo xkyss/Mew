@@ -164,7 +164,7 @@ public class MewDockShellCaptionTrimTests
     }
 
     [Fact]
-    public void Tune_标题栏_两种pin都隐藏_只留Options与关闭()
+    public void Tune_标题栏_两种pin都隐藏_只留Options_关闭按边区分()
     {
         MewDockShell.Localize();
         var docking = new DockingManager();
@@ -190,7 +190,9 @@ public class MewDockShellCaptionTrimTests
             Assert.NotEmpty(autoHideButtons);
             Assert.All(autoHideButtons, b => Assert.False(b.IsVisible));
             Assert.Contains(buttons, b => ToolTipText(b) == MewUIDockString.ToolTipOptions.Value && b.IsVisible);
-            Assert.Contains(buttons, b => ToolTipText(b) == MewUIDockString.ToolTipClose.Value && b.IsVisible);
+            // 侧边栏（左）无关闭按钮；底部面板保留
+            var closeVisible = buttons.Any(b => ToolTipText(b) == MewUIDockString.ToolTipClose.Value && b.IsVisible);
+            Assert.Equal(CaptionTitle(caption) != "侧栏", closeVisible);
         }
 
         foreach (var caption in borderCaptions)
@@ -202,7 +204,10 @@ public class MewDockShellCaptionTrimTests
             Assert.NotEmpty(dockButtons);
             Assert.All(dockButtons, b => Assert.False(b.IsVisible));
             Assert.Contains(buttons, b => ToolTipText(b) == MewUIDockString.ToolTipOptions.Value && b.IsVisible);
-            Assert.Contains(buttons, b => ToolTipText(b) == MewUIDockString.ToolTipClose.Value && b.IsVisible);
+            // 左侧（自动隐藏的侧边栏）同样无关闭按钮；其它边保留
+            var closeVisible = buttons.Any(b => ToolTipText(b) == MewUIDockString.ToolTipClose.Value && b.IsVisible);
+            var edge = caption.Parent?.GetType().GetProperty("Edge")?.GetValue(caption.Parent)?.ToString();
+            Assert.Equal(edge != "Left", closeVisible);
         }
 
         Assert.True(shell.HiddenCaptionPinButtonCount > 0);
@@ -477,6 +482,55 @@ public class MewDockShellCaptionTrimTests
             .GetValue(toolTab);
         Assert.Null(toolOwnLayout);
     }
+
+    // ---- 侧边栏标题栏关闭按钮移除 ----
+
+    [Fact]
+    public void Tune_侧边栏标题栏_关闭按钮隐藏_Options保留_底部面板保留关闭()
+    {
+        MewDockShell.Localize();
+        var docking = new DockingManager();
+        docking.AddToolPane("侧栏", new StackPanel(), DockEdge.Left, "side");
+        docking.AddToolPane("面板", new StackPanel(), DockEdge.Bottom, "panel");
+        var shell = new MewDockShell(docking);
+        shell.Tune();
+
+        var captions = FindElements(docking, CaptionType)
+            .Where(c => ParentTypeName(c) == "DockGroupView")
+            .ToList();
+        var sideCaption = captions.FirstOrDefault(c => CaptionTitle(c) == "侧栏");
+        var panelCaption = captions.FirstOrDefault(c => CaptionTitle(c) == "面板");
+        Assert.NotNull(sideCaption);
+        Assert.NotNull(panelCaption);
+
+        var sideButtons = CaptionButtons(sideCaption!);
+        Assert.DoesNotContain(sideButtons, b => ToolTipText(b) == MewUIDockString.ToolTipClose.Value && b.IsVisible);
+        Assert.Contains(sideButtons, b => ToolTipText(b) == MewUIDockString.ToolTipOptions.Value && b.IsVisible);
+
+        Assert.Contains(CaptionButtons(panelCaption!), b => ToolTipText(b) == MewUIDockString.ToolTipClose.Value && b.IsVisible);
+    }
+
+    [Fact]
+    public void Tune_左侧自动隐藏展开条_关闭按钮也隐藏()
+    {
+        MewDockShell.Localize();
+        var docking = new DockingManager();
+        docking.AddToolPane("侧栏", new StackPanel(), DockEdge.Left, "side");
+        var shell = new MewDockShell(docking);
+        shell.Tune();
+
+        docking.Groups.First(g => !g.IsDocument).Unpin();
+        shell.Tune();
+
+        var borderCaption = FindElements(docking, CaptionType)
+            .First(c => ParentTypeName(c) == "ExtendedBorderBar");
+        var buttons = CaptionButtons(borderCaption);
+        Assert.DoesNotContain(buttons, b => ToolTipText(b) == MewUIDockString.ToolTipClose.Value && b.IsVisible);
+        Assert.Contains(buttons, b => ToolTipText(b) == MewUIDockString.ToolTipOptions.Value && b.IsVisible);
+    }
+
+    private static string? CaptionTitle(UIElement caption) =>
+        (string?)CaptionType.GetProperty("Title")?.GetValue(caption);
 
     private static List<string> BuildCaptionMenuTexts(UIElement caption)
     {

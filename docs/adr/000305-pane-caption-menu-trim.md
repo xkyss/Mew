@@ -56,3 +56,11 @@ v0.3.5 落地时判定只匹配 `ToolTipAutoHide`（`DockCaption.ForTool` 的 pi
 2. **Options 冗余集合加「停靠」**：`RedundantToolOptionsMenuTexts()` = `{ MenuAutoHide.Value, MemuDock.Value }`（上游字符串表成员名拼写为 `MemuDock`）→ `ForBorder` 菜单从 **停靠 / 浮动 / 关闭** 变为 **浮动 / 关闭**；`ForTool` 菜单仍为 **浮动 / 关闭**。仍走既有唯一实现 `PruneMenu`/`PruneMenuTexts`，不新增第二套剪枝。
 3. **能力未删**：停靠/自动隐藏仍是模型动作（`DockAction.PinTool`/`UnpinTool`、`DockPane.Pin()`），入口保留在自动隐藏边缘条按钮（`FlexBorderButton`）右键菜单、非文档 tab 右键与侧栏组头右键菜单；底部组头菜单剪枝（`PruneGroupMenu`，`{ MenuAutoHide, MenuClose }`）不变。
 4. 测试缝改名为「pin」语义：`HiddenCaptionPinButtonCount`、`IsCaptionPinButtonToolTip`、`HideCaptionPinButtons`；幂等契约不变（`HashSet<object>` 去重、重复 `Tune()` 计数稳定）。
+
+## 补充口径：侧边栏标题栏关闭按钮移除（fix 不占版本号，仍属 ADR 000305）
+
+侧边栏显隐归活动栏与「视图」菜单统一管，标题栏的 × 是误触入口（点一下即拆掉侧边栏，连活动栏上下文一起打散）。按 owner 要求移除：
+
+1. **只藏侧边栏的 ×**：`MewDockShell.HideSideBarCaptionCloseButton()` 在 `Tune()` 链上遍历 `DockCaption`，按停靠边判定——停靠工具组读 `DockGroupView._tabSet` 经 `DockingManager.EdgeOfGroup`，自动隐藏展开条读 `DockEdgeBar.Edge`（0.23 起为公开属性）；边为 `DockEdge.Left` 的标题栏把 tooltip 等于 `MewUIDockString.ToolTipClose.Value` 的按钮 `IsVisible = false`。
+2. **保留的边界**：底部面板、浮动工具窗、文档 tab 的关闭按钮不变；侧边栏的 Options 菜单与分组右键菜单里仍保留「关闭」，开关侧边栏的其它入口（活动栏、视图菜单、`DockPane.Close()`）不动。
+3. **契约**：沿用 `Tune()` 幂等，按钮隐藏可反复重申，不新增反射字段以外的耦合；窄测覆盖「侧边栏隐藏 + 底部面板保留」「左侧自动隐藏展开条同样隐藏」「按边区分的现有 pin 隐藏用例」。
