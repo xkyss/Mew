@@ -64,3 +64,11 @@ v0.3.5 落地时判定只匹配 `ToolTipAutoHide`（`DockCaption.ForTool` 的 pi
 1. **只藏侧边栏的 ×**：`MewDockShell.HideSideBarCaptionCloseButton()` 在 `Tune()` 链上遍历 `DockCaption`，按停靠边判定——停靠工具组读 `DockGroupView._tabSet` 经 `DockingManager.EdgeOfGroup`，自动隐藏展开条读 `DockEdgeBar.Edge`（0.23 起为公开属性）；边为 `DockEdge.Left` 的标题栏把 tooltip 等于 `MewUIDockString.ToolTipClose.Value` 的按钮 `IsVisible = false`。
 2. **保留的边界**：底部面板、浮动工具窗、文档 tab 的关闭按钮不变；侧边栏的 Options 菜单与分组右键菜单里仍保留「关闭」，开关侧边栏的其它入口（活动栏、视图菜单、`DockPane.Close()`）不动。
 3. **契约**：沿用 `Tune()` 幂等，按钮隐藏可反复重申，不新增反射字段以外的耦合；窄测覆盖「侧边栏隐藏 + 底部面板保留」「左侧自动隐藏展开条同样隐藏」「按边区分的现有 pin 隐藏用例」。
+
+## 补充口径：侧边栏 Options 弹出菜单无边框（fix 不占版本号，仍属 ADR 000305）
+
+侧边栏标题栏 `⋯`（Options）弹出的 `ContextMenu` 默认画 1px 主题边框（`DefaultStyles.CreateContextMenuStyle` 的 `BorderThickness = Metrics.ControlBorderThickness`）。按 owner 要求侧边栏的这份菜单不显示边框：
+
+1. **落点**：`MewDockShell.WireCaptionMenu` 已包装 `_buildMenu` 委托（剪「自动隐藏/停靠」的位置），在同一处追加：`IsSideBarCaption(caption)` 为真时把 `menu.BorderThickness = 0.0`（MewUI 0.23 的 `Control.BorderThickness` 是 `double`，`DrawBackgroundAndBorder` 厚度为 0 即不画边）。
+2. **判定复用**：把「caption 归属侧边栏（停靠边在左）」抽成 `IsSideBarCaption(UIElement)`，由「隐藏关闭按钮」与「菜单无边框」两处共用（停靠工具组走 `DockingManager.EdgeOfGroup(TabSetNode)`，自动隐藏展开条走 `DockEdgeBar.Edge`）。
+3. **边界**：只影响侧边栏 Options 菜单；底部面板/浮动工具窗的 Options 菜单、分组右键菜单、Launcher 自己的右键菜单仍带边框。背景色与圆角不变（只去边框）。

@@ -535,22 +535,16 @@ public sealed class MewDockShell
     private void HideSideBarCaptionCloseButton()
     {
         var captionType = typeof(DockingManager).Assembly.GetType("Aprillz.MewUI.MewDock.Controls.DockCaption");
-        var groupViewType = typeof(DockingManager).Assembly.GetType("Aprillz.MewUI.MewDock.Controls.DockGroupView");
-        var tabSetField = groupViewType?.GetField("_tabSet", BindingFlags.NonPublic | BindingFlags.Instance);
-        var edgeOfGroup = typeof(DockingManager).GetMethod("EdgeOfGroup", BindingFlags.NonPublic | BindingFlags.Static);
-        if (captionType is null || groupViewType is null || tabSetField is null || edgeOfGroup is null || TryGetRoot() is not { } root)
+        if (captionType is null || TryGetRoot() is not { } root)
         {
             return;
         }
 
         VisitDockElements(root, element =>
         {
-            if (!captionType.IsInstanceOfType(element) || element is not ContentControl { Content: Panel panel })
-            {
-                return;
-            }
-
-            if (!IsLeftEdgeCaption((UIElement)element, groupViewType, tabSetField, edgeOfGroup))
+            if (!captionType.IsInstanceOfType(element)
+                || element is not ContentControl { Content: Panel panel }
+                || !IsSideBarCaption((UIElement)element))
             {
                 return;
             }
@@ -565,8 +559,8 @@ public sealed class MewDockShell
         });
     }
 
-    /// <summary>caption 所属停靠区是否在左边（侧边栏）；判不了边（浮动窗、未就绪）一律返回 false。</summary>
-    private static bool IsLeftEdgeCaption(UIElement caption, Type groupViewType, FieldInfo tabSetField, MethodInfo edgeOfGroup)
+    /// <summary>caption 所属停靠区是否在左边（侧边栏）；判不了边（浮动窗、未就绪）返回 false。</summary>
+    private static bool IsSideBarCaption(UIElement caption)
     {
         var parent = caption.Parent;
         if (parent is null)
@@ -575,9 +569,13 @@ public sealed class MewDockShell
         }
 
         // 停靠工具组：DockGroupView 持有 TabSetNode，停靠边取模型布局
-        if (groupViewType.IsInstanceOfType(parent))
+        if (typeof(DockingManager).Assembly.GetType("Aprillz.MewUI.MewDock.Controls.DockGroupView") is { } groupViewType
+            && groupViewType.IsInstanceOfType(parent))
         {
-            return tabSetField.GetValue(parent) is { } tabSet
+            var tabSetField = groupViewType.GetField("_tabSet", BindingFlags.NonPublic | BindingFlags.Instance);
+            var edgeOfGroup = typeof(DockingManager).GetMethod("EdgeOfGroup", BindingFlags.NonPublic | BindingFlags.Static);
+            return tabSetField is not null && edgeOfGroup is not null
+                && tabSetField.GetValue(parent) is { } tabSet
                 && Equals(edgeOfGroup.Invoke(null, [tabSet]), DockEdge.Left);
         }
 
@@ -631,6 +629,11 @@ public sealed class MewDockShell
         {
             buildMenu(menu, commands);
             PruneToolOptionsMenu(menu);
+            // 侧边栏的 Options 弹出菜单不画边框（背景照旧）：仅侧边栏，底部面板/浮动窗仍带边框
+            if (IsSideBarCaption(caption))
+            {
+                menu.BorderThickness = 0.0;
+            }
         }));
     }
 

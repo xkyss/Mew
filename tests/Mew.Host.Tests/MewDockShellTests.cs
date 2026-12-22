@@ -529,18 +529,41 @@ public class MewDockShellCaptionTrimTests
         Assert.Contains(buttons, b => ToolTipText(b) == MewUIDockString.ToolTipOptions.Value && b.IsVisible);
     }
 
+    [Fact]
+    public void Tune_侧边栏Options菜单_无边框_底部面板保留边框()
+    {
+        MewDockShell.Localize();
+        var docking = new DockingManager();
+        docking.AddToolPane("侧栏", new StackPanel(), DockEdge.Left, "side");
+        docking.AddToolPane("面板", new StackPanel(), DockEdge.Bottom, "panel");
+        var shell = new MewDockShell(docking);
+        shell.Tune();
+
+        var captions = FindElements(docking, CaptionType)
+            .Where(c => ParentTypeName(c) == "DockGroupView")
+            .ToList();
+        var sideMenu = BuildCaptionMenu(captions.First(c => CaptionTitle(c) == "侧栏"), initialBorderThickness: 1);
+        var panelMenu = BuildCaptionMenu(captions.First(c => CaptionTitle(c) == "面板"), initialBorderThickness: 1);
+
+        Assert.Equal(0.0, sideMenu.BorderThickness);
+        Assert.Equal(1.0, panelMenu.BorderThickness);
+    }
+
     private static string? CaptionTitle(UIElement caption) =>
         (string?)CaptionType.GetProperty("Title")?.GetValue(caption);
 
-    private static List<string> BuildCaptionMenuTexts(UIElement caption)
+    private static List<string> BuildCaptionMenuTexts(UIElement caption) =>
+        BuildCaptionMenu(caption).Items.OfType<MenuItem>().Select(item => item.ToString()).ToList();
+
+    private static ContextMenu BuildCaptionMenu(UIElement caption, double initialBorderThickness = 0)
     {
         var buildMenuField = CaptionType.GetField("_buildMenu", BindingFlags.NonPublic | BindingFlags.Instance)!;
         var buildMenu = (Action<ContextMenu, CommandScope>)buildMenuField.GetValue(caption)!;
-        var menu = new ContextMenu();
+        // 预置边框厚度：无头环境菜单未挂样式（默认 0），预置后才能区分「本地被改成 0」与「本就没里」
+        var menu = new ContextMenu { BorderThickness = initialBorderThickness };
         using var commands = new CommandScope();
         buildMenu(menu, commands);
-        // 命令菜单项的显示文案经 MenuItem.ToString()/GetParsedText() 取得（Text 属性在绑定 Command 时为空）。
-        return menu.Items.OfType<MenuItem>().Select(item => item.ToString()).ToList();
+        return menu;
     }
 
     // ---- 测试助手 ----
